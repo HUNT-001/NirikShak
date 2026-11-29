@@ -5,6 +5,8 @@
   nirikshak demo [--n 60]                 synthetic parts, no dataset needed
   nirikshak tune-llm [--mock] [--budget 12]
   nirikshak advise --event '{...}'        one advisory call (tests the Llama runner)
+  nirikshak eval-advisor [--variants rules,policy,llm_bare,llm_context,llm_agent]
+  nirikshak bench deeppcb --root PCBData [--train]  |  bench mvtec --category DIR
 """
 from __future__ import annotations
 
@@ -117,9 +119,37 @@ def cmd_tune(a: argparse.Namespace, cfg: Config) -> None:
 
 
 def cmd_advise(a: argparse.Namespace, cfg: Config) -> None:
-    from .advisor import Advisor, LlamaRunner
-    trend = json.loads(a.trend) if a.trend else {"parts": 50, "defect_rate": 0.04, "prev_defect_rate": 0.04, "by_label": {}}
-    print(json.dumps(Advisor(LlamaRunner(cfg.runner)).advise(json.loads(a.event), trend), indent=2))
+    from .agent.assistant import AssistantConfig, QCAssistant
+    from .agent.runner import LlamaRunner
+    from .store import Store
+    asst = QCAssistant(Store(cfg.db if a.use_db else ":memory:"), LlamaRunner(cfg.runner),
+                       cfg=AssistantConfig(variant=cfg.advisor_variant, max_tool_rounds=cfg.max_tool_rounds))
+    print(json.dumps(asst.advise(json.loads(a.event)), indent=2))
+
+
+def cmd_eval_advisor(a: argparse.Namespace, cfg: Config) -> None:
+    from .agent.evaluate import evaluate, load_cases
+    from .agent.runner import LlamaRunner
+    cases, out = load_cases(a.golden), []
+    for v in a.variants.split(","):
+        r = evaluate(cases, v, LlamaRunner(cfg.runner), max_tool_rounds=cfg.max_tool_rounds)
+        out.append(r)
+        print(json.dumps({k: r[k] for k in r if k != "failures"}))
+    if a.report:
+        Path(a.report).write_text(json.dumps(out, indent=2))
+
+
+def cmd_bench(a: argparse.Namespace, cfg: Config) -> None:
+    from . import bench
+    if a.dataset == "deeppcb":
+        if a.train:
+            print(json.dumps(bench.train_deeppcb(a.root, a.model, cfg.reference)))
+        r = bench.bench_deeppcb(a.root, a.model, a.limit, cfg.reference)
+    else:
+        r = bench.bench_mvtec(a.root, {"auto": cfg.localize})
+    if a.report:
+        Path(a.report).write_text(json.dumps(r, indent=2))
+    print(bench.to_markdown(r))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -160,12 +190,25 @@ def main(argv: list[str] | None = None) -> None:
 
     v = sub.add_parser("advise")
     v.add_argument("--event", required=True)
-    v.add_argument("--trend")
+    v.add_argument("--use-db", action="store_true", help="use the line's inspection log for history")
+
+    e = sub.add_parser("eval-advisor")
+    e.add_argument("--variants", default="rules,policy,llm_bare,llm_context,llm_agent")
+    e.add_argument("--golden", default="data/golden_advice.jsonl")
+    e.add_argument("--report", default="advisor_eval.json")
+
+    b = sub.add_parser("bench")
+    b.add_argument("dataset", choices=["deeppcb", "mvtec"])
+    b.add_argument("--root", required=True, help="DeepPCB/PCBData or an MVTec category folder")
+    b.add_argument("--model", default="models/deeppcb_ref")
+    b.add_argument("--train", action="store_true")
+    b.add_argument("--limit", type=int)
+    b.add_argument("--report")
 
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
-    {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo,
-     "tune-llm": cmd_tune, "advise": cmd_advise}[a.cmd](a, cfg)
+    {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise,
+     "eval-advisor": cmd_eval_advisor, "bench": cmd_bench}[a.cmd](a, cfg)
 
 
 if __name__ == "__main__":
