@@ -1,19 +1,26 @@
 import json
-import os
 import stat
 import sys
 import urllib.request
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
 from anvil.objective import Objective
-from nirikshak.advisor import Advisor, LlamaRunner, RunnerConfig, extract_json, parse_observer, rule_advice
-from nirikshak.gate import ESCALATE, PASS, REJECT, fit
+from nirikshak.agent.assistant import Advisor, QCAssistant, extract_json, guard
+from nirikshak.agent.context import ContextBuilder, Section
+from nirikshak.agent.evaluate import build_store, evaluate, load_cases
+from nirikshak.agent.knowledge import KnowledgeBase, TokenCounter
+from nirikshak.agent.runner import LlamaRunner, RunnerConfig, generated_text, parse_observer
+from nirikshak.agent.tools import parse_tool_calls
+from nirikshak.bench import auroc, detection_scores
+from nirikshak.gate import PASS, REJECT, fit
 from nirikshak.llm_tune import grid_size, mock_evaluator, search
 from nirikshak.localize import localize
 from nirikshak.pipeline import Config, Inspector
+from nirikshak.reference import inspect_pair
 from nirikshak.store import Store
 from nirikshak.synth import make_part
 
@@ -45,50 +52,94 @@ def test_texture_fallback_on_non_periodic():
 def test_calibration_gate():
     cal = fit(list(np.linspace(1, 10, 100)), list(np.linspace(8, 40, 100)), 0.02, 0.01)
     assert cal.t_pass <= cal.t_reject
-    assert cal.decide(2) == PASS and cal.decide(39) == REJECT and cal.decide(9) == ESCALATE
+    assert cal.decide(2) == PASS and cal.decide(39) == REJECT and cal.decide(9) == "ESCALATE"
     assert cal.report["escape_rate"] <= 0.02 and cal.report["false_reject_rate"] <= 0.01
     assert 0 <= cal.p_defect(9) <= cal.p_defect(30) <= 1
 
 
-def test_golden_rules_consistent():
-    for line in (ROOT / "data/golden_advice.jsonl").read_text().splitlines():
-        c = json.loads(line)
-        assert rule_advice(c["event"], c["trend"])["action"] == c["expected_action"]
-
-
-def test_parse_llm_output():
-    text = ('<|start_header_id|>assistant<|end_header_id|>\n\nSure! {"action": "rework", "root_cause": "x", '
-            '"operator_check": "y", "urgency": "medium"}\nPyTorchObserver {"prompt_tokens":100,"generated_tokens":41,'
-            '"model_load_start_ms":0,"model_load_end_ms":900,"inference_start_ms":1000,"prompt_eval_end_ms":1800,'
-            '"first_token_ms":1810,"inference_end_ms":5810,"SCALING_FACTOR_UNITS_PER_SECOND":1000}')
-    assert extract_json(text)["action"] == "REWORK"
-    st = parse_observer(text)
-    assert st["ttft_ms"] == 810 and abs(st["decode_tok_s"] - 40 / 4.01) < 1e-6
-
-
 def _fake_runner(tmp: Path) -> Path:
-    """Stand-in for ExecuTorch llama_main: same CLI flags, same stdout shape."""
+    """Stand-in for ExecuTorch llama_main (same flags, same stdout shape); see tests/fake_llama_main.py."""
     p = tmp / "llama_main"
-    p.write_text(f"""#!{sys.executable}
-import json, sys
-prompt = [a for a in sys.argv if a.startswith('--prompt=')][0]
-act = 'STOP_LINE' if '"critical"' in prompt and '0.2' in prompt else 'REWORK'
-print(prompt[9:] + json.dumps({{"action": act, "root_cause": "fake", "operator_check": "fake", "urgency": "high"}}))
-print('PyTorchObserver ' + json.dumps({{"prompt_tokens": 120, "generated_tokens": 30, "inference_start_ms": 0,
-      "prompt_eval_end_ms": 600, "first_token_ms": 610, "inference_end_ms": 3510}}))
-""")
+    p.write_text(f"#!{sys.executable}\n" + (ROOT / "tests/fake_llama_main.py").read_text())
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
     return p
 
 
-def test_advisor_local_runner_and_fallback(tmp_path):
-    rc = RunnerConfig(mode="local", binary=str(_fake_runner(tmp_path)))
-    ev = {"decision": "REJECT", "label": "scratch", "severity": "major"}
-    tr = {"parts": 50, "defect_rate": 0.04, "prev_defect_rate": 0.04, "by_label": {}}
-    a = Advisor(LlamaRunner(rc)).advise(ev, tr)
-    assert a["source"] == "llama-executorch" and a["action"] == "REWORK" and a["stats"]["ttft_ms"] == 610
-    b = Advisor(LlamaRunner(RunnerConfig(mode="local", binary=str(tmp_path / "missing")))).advise(ev, tr)
-    assert b["source"] == "rules" and b["fallback_reason"].startswith("runner error")
+def test_advisor_baselines_on_golden():
+    cases = load_cases(ROOT / "data/golden_advice.jsonl")
+    rules, policy = evaluate(cases, "rules"), evaluate(cases, "policy")
+    assert policy["action_accuracy"] == 1.0 and policy["unsafe_rate"] == 0.0 and policy["grounded_check_rate"] == 1.0
+    assert rules["action_accuracy"] < policy["action_accuracy"] and rules["unsafe_rate"] > 0
+
+
+def test_parse_llm_output():
+    raw = ('<|start_header_id|>assistant<|end_header_id|>\n\nSure! {"action": "rework", "root_cause": "x", '
+           '"operator_check": "y", "urgency": "medium"}<|eot_id|>\nPyTorchObserver {"prompt_tokens":100,'
+           '"generated_tokens":41,"model_load_start_ms":0,"model_load_end_ms":900,"inference_start_ms":1000,'
+           '"prompt_eval_end_ms":1800,"first_token_ms":1810,"inference_end_ms":5810}')
+    assert extract_json(generated_text(raw))["action"] == "REWORK"
+    st = parse_observer(raw)
+    assert st["ttft_ms"] == 810 and st["load_ms"] == 900 and abs(st["decode_tok_s"] - 40 / 4.01) < 1e-6
+
+
+def test_tool_call_parsing_is_literal_only():
+    assert parse_tool_calls('[lookup_sop(query="open"), get_line_trend(window=20)]') == \
+        [("lookup_sop", {"query": "open"}), ("get_line_trend", {"window": 20})]
+    for bad in ('[__import__("os").system("x")]', '[f(a=open("x"))]', 'lookup_sop(query="x")', '{"action":"SCRAP"}',
+                '[lookup_sop("positional")]'):
+        assert parse_tool_calls(bad) is None
+
+
+def test_context_packing_respects_budget():
+    cb = ContextBuilder(TokenCounter(), seq_len=400, max_new_tokens=100, tool_round_reserve=50)
+    secs = [Section("event", "E " * 30, 0, True)] + \
+        [Section(f"s{i}", "Sentence one is here. " * 15, 10 + i) for i in range(5)]
+    for rounds in (0, 1, 2):
+        pk = cb.pack(secs, cb.budget(rounds))
+        assert pk.tokens <= cb.budget(rounds) and pk.kept[0] == "event" and (pk.dropped or pk.cut)
+    with pytest.raises(ValueError):
+        cb.pack([Section("event", "x " * 2000, 0, True)], 100)
+
+
+def test_kb_retrieval_and_guard():
+    kb = KnowledgeBase()
+    assert kb.search("short circuit copper bridge", 1)[0].title == "short"
+    ev = {"decision": "REJECT", "label": "open", "severity": "critical"}
+    calm = {"same_type": 1, "same_location_max": 1}
+    assert guard({"action": "CONTINUE"}, ev, {}, calm)["action"] == "SCRAP"
+    assert guard({"action": "STOP_LINE"}, ev, {}, calm)["action"] == "SCRAP"
+    assert guard({"action": "STOP_LINE"}, ev, {}, {"same_type": 3})["action"] == "STOP_LINE"
+
+
+def test_agent_with_runner_tools_and_fallback(tmp_path):
+    cases = {c["id"]: c for c in load_cases(ROOT / "data/golden_advice.jsonl")}
+    runner = LlamaRunner(RunnerConfig(mode="local", binary=str(_fake_runner(tmp_path))))
+    ev = lambda c: {k: v for k, v in c["event"].items() if k != "bbox"}  # noqa: E731
+    c = cases["escalate_blob"]  # the stand-in model asks for tools on this one
+    out = QCAssistant(build_store(c), runner).advise(ev(c))
+    assert out["source"].startswith("llama") and out["tool_calls"] == ["lookup_sop", "get_similar_events"]
+    assert out["action"] == "RECHECK" and "guard_override" in out and out["context"]["final_tokens"] <= 1024 - 160
+    c = cases["crit_repeat_loc_open"]
+    out = QCAssistant(build_store(c), runner).advise(ev(c))
+    assert out["action"] == "STOP_LINE" and out["stats"]["ttft_ms"] == 950
+    broken = LlamaRunner(RunnerConfig(mode="local", binary=str(tmp_path / "missing")))
+    out = QCAssistant(build_store(c), broken).advise(ev(c))
+    assert out["source"] == "policy" and out["action"] == "STOP_LINE" and "fallback_reason" in out
+
+
+def test_advisor_coalesces_bursts():
+    calls = []
+
+    class Stub:
+        def advise(self, ev):
+            calls.append(ev)
+            return {"action": "SCRAP"}
+    adv, results = Advisor(Stub()), {}
+    for i in range(6):  # queued before the worker starts, as during a burst
+        adv.submit(i, {"label": "open", "severity": "critical", "decision": "REJECT"})
+    adv.start(lambda rid, r: results.__setitem__(rid, r))
+    adv.drain()
+    assert len(calls) == 1 and calls[0]["count"] == 6 and len(results) == 6 and results[0]["coalesced"] == 6
 
 
 def test_pipeline_logs_and_advises(tmp_path):
@@ -102,7 +153,38 @@ def test_pipeline_logs_and_advises(tmp_path):
     insp.close()
     assert r1.decision == REJECT and r2.decision == PASS
     rows = {r["frame"]: r for r in Store(cfg.db).recent()}
-    assert rows["a"]["advice"]["source"] == "llama-executorch" and rows["b"]["advice"] is None
+    assert rows["a"]["advice"]["source"].startswith("llama") and rows["b"]["advice"] is None
+
+
+def _pcb_pair(defect):
+    ref = np.full((320, 320), 255, np.uint8)
+    for y in range(30, 300, 40):
+        cv2.rectangle(ref, (20, y), (300, y + 12), 0, -1)  # copper traces (dark, as in DeepPCB)
+    test = ref.copy()
+    if defect == "open":
+        cv2.rectangle(test, (150, 70), (158, 82), 255, -1)
+    elif defect == "short":
+        cv2.rectangle(test, (200, 82), (206, 110), 0, -1)
+    M = np.float32([[1, 0, 1.5], [0, 1, -1.0]])  # residual misregistration
+    return cv2.warpAffine(test, M, (320, 320), borderValue=255), ref
+
+
+@pytest.mark.parametrize("defect", ["open", "short"])
+def test_reference_mode_finds_defects(defect):
+    test, ref = _pcb_pair(defect)
+    cands, info = inspect_pair(test, ref, None)
+    assert info["ecc_cc"] > 0.9 and len(cands) == 1
+    f = cands[0].feat
+    assert (f[6] >= 1) if defect == "open" else (f[6] <= -1)  # copper pieces up (open) / down (short)
+    assert inspect_pair(_pcb_pair("none")[0], ref, None)[0] == []
+
+
+def test_metrics():
+    assert auroc(np.array([0.1, 0.4, 0.35, 0.8]), np.array([0, 0, 1, 1])) == 0.75
+    gts = [[(0, 0, 10, 10, 1), (50, 50, 60, 60, 2)]]
+    dets = [[(0, 0, 10, 10, 0.9, 1), (50, 50, 60, 60, 0.8, 1), (100, 100, 110, 110, 0.1, 1)]]
+    ca, ag = detection_scores(dets, gts, True), detection_scores(dets, gts, False)
+    assert ca["recall"] == 0.5 and ag["recall"] == 1.0 and abs(ag["precision"] - 2 / 3) < 1e-3
 
 
 def test_dashboard_serves(tmp_path):
@@ -123,3 +205,28 @@ def test_llm_tune_beats_grid():
     r = search(mock_evaluator, Objective(accuracy_floor=0.9, w_memory=0.5, size_budget_mb=1200), budget=14)
     assert r["feasible"] and r["evaluations"] < grid_size() / 4
     assert r["best_metrics"]["accuracy"] >= 0.9 and r["best_metrics"]["memory_mb"] <= 1200
+
+
+def test_mvtec_layout_bench(tmp_path):
+    from nirikshak.bench import bench_mvtec
+    rng = np.random.default_rng(7)
+    for sub, d, n in (("good", "none", 4), ("scratch", "scratch", 4)):
+        (tmp_path / "test" / sub).mkdir(parents=True)
+        (tmp_path / "ground_truth" / sub).mkdir(parents=True, exist_ok=True)
+        for i in range(n):
+            img = make_part(rng, size=384, defect=d)
+            cv2.imwrite(str(tmp_path / "test" / sub / f"{i:03d}.png"), img)
+            if d != "none":
+                m = (np.abs(img[..., 0].astype(int) - 245) < 12).astype(np.uint8) * 255
+                cv2.imwrite(str(tmp_path / "ground_truth" / sub / f"{i:03d}_mask.png"), m)
+    r = bench_mvtec(tmp_path)["methods"]["lattice_or_texture"]
+    assert r["image_auroc"] == 1.0 and r["images"] == 8
+
+
+def test_lattice_reuse_survives_part_rotation(tmp_path):
+    cfg = Config()
+    cfg.db, cfg.calibration = str(tmp_path / "r.db"), str(tmp_path / "none.json")
+    insp = Inspector(cfg, advise=False)
+    rng = np.random.default_rng(11)
+    decisions = [insp.inspect(make_part(rng, angle=a), str(a)).decision for a in (0, 5, -4, 6, 0.3, -6)]
+    assert REJECT not in decisions  # a stale lattice from the previous angle would flag clean parts
