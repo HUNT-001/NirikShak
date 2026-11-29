@@ -1,0 +1,266 @@
+"""Golden-template inspection (PCB AOI style), CPU only.
+
+1. Align the golden image to the test image: phase correlation for the coarse
+   shift, then ECC affine refinement (tries both shift signs, keeps the better
+   correlation).
+2. Binarise both and take tolerant differences: "extra" copper (in test, not
+   within `tol` px of reference copper) and "missing" copper (vice versa). The
+   tolerance absorbs residual registration error at edges.
+3. Merge fragments into candidates and describe each with topology features:
+   change in connected copper pieces (open / short), enclosed holes (pin-hole),
+   whether extra copper touches existing copper (spur vs spurious copper),
+   whether missing copper reaches the board background (mousebite vs pin-hole),
+   plus size and shape.
+4. A small random forest (OpenCV ml.RTrees, trained on DeepPCB trainval) labels
+   each candidate as one of the six defect types or as a false alarm (class 0),
+   and gives a vote-share confidence. Box sizes follow a learned linear map to
+   the annotation convention.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+CLASSES = ("background", "open", "short", "mousebite", "spur", "copper", "pin-hole")
+N_FEAT = 26
+
+
+@dataclass
+class RefConfig:
+    tol: int = 3            # tolerance kernel (px); 3 keeps tiny defects, the classifier removes noise
+    min_px: int = 4         # raw differing pixels per candidate
+    merge: int = 7          # fragments closer than this merge into one candidate
+    win: int = 16           # context margin around a candidate for topology features
+    copper_dark: bool = True  # DeepPCB: copper is black on white
+    ecc_iters: int = 40
+    ecc_scale: float = 0.5  # run ECC at this scale for speed, then lift the warp
+    patch: int = 8          # >0: append patch x patch appearance maps to the features
+
+
+@dataclass
+class Candidate:
+    box: tuple[int, int, int, int]   # x1, y1, x2, y2 (tight)
+    feat: np.ndarray
+    label: str = "defect"
+    conf: float = 1.0
+    out_box: tuple[float, float, float, float] | None = None
+
+
+def _gray(img: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+
+
+def align(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray, float]:
+    """Return `ref` warped into `test` coordinates and the ECC correlation (-1 if ECC failed)."""
+    t, r = _gray(test).astype(np.float32), _gray(ref).astype(np.float32)
+    (dx, dy), _ = cv2.phaseCorrelate(r, t)
+    if abs(dx) > 0.1 * t.shape[1] or abs(dy) > 0.1 * t.shape[0]:
+        dx = dy = 0.0
+    s = cfg.ecc_scale
+    ts = cv2.GaussianBlur(cv2.resize(t, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), (0, 0), 1.5)
+    rs = cv2.GaussianBlur(cv2.resize(r, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), (0, 0), 1.5)
+    crit = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, cfg.ecc_iters, 1e-5)
+    best_cc, best_W = -1.0, np.float32([[1, 0, -dx], [0, 1, -dy]])
+    for sg in (1.0, -1.0):
+        W0 = np.float32([[1, 0, sg * dx * s], [0, 1, sg * dy * s]])
+        try:
+            cc, W = cv2.findTransformECC(ts, rs, W0, cv2.MOTION_AFFINE, crit, None, 1)
+        except cv2.error:
+            continue
+        if cc > best_cc:
+            best_cc, best_W = cc, W.copy()
+            best_W[:, 2] /= s
+    warped = cv2.warpAffine(_gray(ref), best_W, (t.shape[1], t.shape[0]),
+                            flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    return warped, float(best_cc)
+
+
+def _copper(gray: np.ndarray, dark: bool) -> np.ndarray:
+    _, b = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return (b == 0) if dark else (b == 1)
+
+
+def _ncomp(mask: np.ndarray) -> int:
+    return cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)[0] - 1
+
+
+def _nholes(cu: np.ndarray) -> int:
+    """Background components not touching the window border (= enclosed holes)."""
+    n, lab = cv2.connectedComponents((~cu).astype(np.uint8), connectivity=4)
+    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]).tolist())
+    return sum(1 for i in range(1, n) if i not in border)
+
+
+def _ring_frac(mask: np.ndarray, where: np.ndarray) -> float:
+    ring = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~mask
+    return float(where[ring].mean()) if ring.any() else 0.0
+
+
+def _touching(mask: np.ndarray, cu: np.ndarray) -> int:
+    """Number of distinct copper pieces adjacent to `mask` (2+ around missing copper = open, around extra = short)."""
+    if not mask.any():
+        return 0
+    n, lab = cv2.connectedComponents((cu & ~mask).astype(np.uint8), connectivity=8)
+    ring = cv2.dilate(mask.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~mask
+    return len(set(np.unique(lab[ring]).tolist()) - {0})
+
+
+def _width(mask: np.ndarray, cu: np.ndarray) -> float:
+    """Max copper half-width (distance transform) in a band around `mask`."""
+    if not mask.any() or not cu.any():
+        return 0.0
+    dt = cv2.distanceTransform(cu.astype(np.uint8), cv2.DIST_L2, 3)
+    band = cv2.dilate(mask.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    return float(dt[band].max())
+
+
+def candidates(test: np.ndarray, ref_aligned: np.ndarray, cfg: RefConfig) -> list[Candidate]:
+    tc, rc = _copper(_gray(test), cfg.copper_dark), _copper(ref_aligned, cfg.copper_dark)
+    K = np.ones((cfg.tol, cfg.tol), np.uint8)
+    extra = tc & ~cv2.dilate(rc.astype(np.uint8), K).astype(bool)
+    miss = rc & ~cv2.dilate(tc.astype(np.uint8), K).astype(bool)
+    raw = (extra | miss).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(raw, np.ones((cfg.merge, cfg.merge), np.uint8)))
+    H, W = raw.shape
+    out: list[Candidate] = []
+    for i in range(1, n):
+        x, y, w, h, _ = st[i]
+        sel = lab[y:y + h, x:x + w] == i
+        ex, mi = extra[y:y + h, x:x + w] & sel, miss[y:y + h, x:x + w] & sel
+        a_ex, a_mi = int(ex.sum()), int(mi.sum())
+        if a_ex + a_mi < cfg.min_px:
+            continue
+        ys, xs = np.nonzero(ex | mi)
+        x1, y1, x2, y2 = x + xs.min(), y + ys.min(), x + xs.max() + 1, y + ys.max() + 1
+        m = cfg.win
+        X1, Y1, X2, Y2 = max(0, x1 - m), max(0, y1 - m), min(W, x2 + m), min(H, y2 + m)
+        tw, rw = tc[Y1:Y2, X1:X2], rc[Y1:Y2, X1:X2]
+        exw = np.zeros_like(tw)
+        miw = np.zeros_like(tw)
+        exw[y - Y1:y - Y1 + h, x - X1:x - X1 + w] = ex  # window always contains the merged box
+        miw[y - Y1:y - Y1 + h, x - X1:x - X1 + w] = mi
+        bw, bh = x2 - x1, y2 - y1
+        tot = a_ex + a_mi
+        f = np.array([
+            a_ex / tot, np.log1p(tot), np.log1p(bw), np.log1p(bh), max(bw, bh) / max(1, min(bw, bh)),
+            tot / float(bw * bh),
+            _ncomp(tw) - _ncomp(rw), _nholes(tw) - _nholes(rw),
+            _ring_frac(exw, rw) if a_ex else -1.0,      # extra copper touching reference copper (spur)
+            _ring_frac(miw, ~rw) if a_mi else -1.0,     # missing copper reaching background (mousebite)
+            _ncomp(exw) if a_ex else 0, _ncomp(miw) if a_mi else 0,
+            float(rw.mean()), float(tw.mean()),
+            _ring_frac(exw, tw & ~exw) if a_ex else -1.0,
+            _ring_frac(miw, tw) if a_mi else -1.0,
+            float(cv2.countNonZero(cv2.morphologyEx((ex | mi).astype(np.uint8), cv2.MORPH_OPEN,
+                                                    np.ones((3, 3), np.uint8)))) / tot,
+            float(min(x1, y1, W - x2, H - y2) < m),
+            _touching(exw, rw), _touching(miw, tw), _touching(miw, rw),
+            _width(miw, rw), _width(miw, tw), _width(exw, rw), _width(exw, tw),
+            0.0,
+        ], np.float32)
+        f[-1] = f[22] / max(0.5, f[21])  # remaining / original copper width at a missing region
+        if cfg.patch:
+            # Appearance: square crop around the defect, resized, for extra / missing / reference copper.
+            cx, cy, half = (x1 + x2) // 2, (y1 + y2) // 2, max(12, (max(bw, bh) + 2 * m) // 2)
+            sl = (slice(max(0, cy - half), cy + half), slice(max(0, cx - half), cx + half))
+            pat = [cv2.resize(a[sl].astype(np.float32), (cfg.patch, cfg.patch), interpolation=cv2.INTER_AREA).ravel()
+                   for a in (extra, miss, rc)]
+            f = np.concatenate([f, *pat]).astype(np.float32)
+        out.append(Candidate(box=(int(x1), int(y1), int(x2), int(y2)), feat=f))
+    return out
+
+
+def iou(a, b) -> float:
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / u if u > 0 else 0.0
+
+
+class RefModel:
+    """RTrees defect-type classifier + box-size regression."""
+
+    def __init__(self) -> None:
+        self.rf = None
+        self.box = {"w": [1.0, 12.0], "h": [1.0, 12.0], "min_w": 20.0, "min_h": 20.0}
+
+    def expand(self, b: tuple[int, int, int, int]) -> tuple[float, float, float, float]:
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        w = max(self.box["min_w"], self.box["w"][0] * (b[2] - b[0]) + self.box["w"][1])
+        h = max(self.box["min_h"], self.box["h"][0] * (b[3] - b[1]) + self.box["h"][1])
+        return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+
+    def fit(self, cands: list[Candidate], gts: list[list[tuple]], trees: int = 300, depth: int = 24) -> dict:
+        X, y, dw, dh = [], [], [], []
+        for cs, gs in zip(cands, gts, strict=False):
+            for c in cs:
+                # Match on a generously padded box so labelling does not depend on the box map.
+                pb = (c.box[0] - 8, c.box[1] - 8, c.box[2] + 8, c.box[3] + 8)
+                best = max(((iou(pb, g[:4]), g) for g in gs), default=(0.0, None))
+                lab = best[1][4] if best[0] > 0.2 else 0
+                X.append(c.feat)
+                y.append(lab)
+                if lab:
+                    g = best[1]
+                    dw.append((c.box[2] - c.box[0], g[2] - g[0]))
+                    dh.append((c.box[3] - c.box[1], g[3] - g[1]))
+        for k, d in (("w", dw), ("h", dh)):
+            a = np.array(d, float)
+            self.box[k] = np.polyfit(a[:, 0], a[:, 1], 1).tolist()
+            self.box["min_" + k] = float(np.percentile(a[:, 1], 5))
+        X, y = np.array(X, np.float32), np.array(y, np.int32)
+        rf = cv2.ml.RTrees_create()
+        rf.setMaxDepth(depth)
+        rf.setMinSampleCount(2)
+        rf.setTermCriteria((cv2.TERM_CRITERIA_MAX_ITER, trees, 0))
+        rf.setCalculateVarImportance(False)
+        rf.train(cv2.ml.TrainData_create(X, cv2.ml.ROW_SAMPLE, y))
+        self.rf = rf
+        return {"samples": int(len(y)), "per_class": np.bincount(y, minlength=7).tolist()}
+
+    def predict(self, cands: list[Candidate]) -> None:
+        if not cands:
+            return
+        X = np.stack([c.feat for c in cands]).astype(np.float32)
+        votes = self.rf.getVotes(X, 0)  # row 0 = class ids, rows 1.. = vote counts
+        ids, v = votes[0], votes[1:].astype(np.float32)
+        v /= np.maximum(1.0, v.sum(1, keepdims=True))
+        ids = [int(i) for i in ids]
+        bg = ids.index(0) if 0 in ids else None
+        for c, row in zip(cands, v, strict=False):
+            p0 = float(row[bg]) if bg is not None else 0.0
+            fg = [(row[k], ids[k]) for k in range(len(ids)) if ids[k] != 0]
+            c.label = CLASSES[max(fg)[1]] if fg and p0 < 0.5 else "background"
+            c.conf = 1.0 - p0
+            c.out_box = self.expand(c.box)
+
+    def save(self, path: str | Path) -> None:
+        p = Path(path)
+        self.rf.save(str(p.with_suffix(".rtrees.yml.gz")))
+        p.with_suffix(".json").write_text(json.dumps({"box": self.box, "classes": CLASSES}))
+
+    @classmethod
+    def load(cls, path: str | Path) -> RefModel:
+        p, m = Path(path), cls()
+        m.rf = cv2.ml.RTrees_load(str(p.with_suffix(".rtrees.yml.gz")))
+        m.box = json.loads(p.with_suffix(".json").read_text())["box"]
+        return m
+
+
+def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg: RefConfig | None = None,
+                 min_conf: float = 0.5) -> tuple[list[Candidate], dict]:
+    cfg = cfg or RefConfig()
+    warped, cc = align(test, ref, cfg)
+    cs = candidates(test, warped, cfg)
+    if model is not None:
+        model.predict(cs)
+        cs = [c for c in cs if c.label != "background" and c.conf >= min_conf]
+    else:
+        for c in cs:
+            c.out_box = RefModel().expand(c.box)
+    return cs, {"ecc_cc": cc, "n_candidates": len(cs)}
