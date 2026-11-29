@@ -7,7 +7,7 @@
 set -euo pipefail
 GS=${1:-128}; EMB=${2:-4,32}; SEQ=${3:-1024}; OUT=$(realpath -m "${4:-llama3_2_1b.pte}")
 : "${ET_ROOT:?set ET_ROOT}"; : "${LLAMA_DIR:?set LLAMA_DIR}"
-[[ "$EMB" == "none" ]] && EMB_ARG=() || EMB_ARG=("quantization.embedding_quantize=$EMB")
+[[ "$EMB" == "none" ]] && EMB_ARG=() || EMB_ARG=("quantization.embedding_quantize='$EMB'")   # Hydra needs the literal single quotes
 cd "$ET_ROOT"
 python -m extension.llm.export.export_llm \
   --config examples/models/llama/config/llama_xnnpack.yaml \
