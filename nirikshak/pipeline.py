@@ -1,44 +1,75 @@
-"""Inspector: localize -> classify -> grade -> gate -> log -> (async) advise."""
+"""Inspector: detect -> classify -> grade -> gate -> log -> (async) advise.
+
+Detection mode per product:
+  reference : golden image + trained defect model (reference.py), e.g. bare PCBs
+  auto      : training-free lattice (periodic parts) or texture residual (localize.py)
+"""
 from __future__ import annotations
 
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib  # type: ignore
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from .advisor import Advisor, LlamaRunner, RunnerConfig
+from .agent.assistant import Advisor, AssistantConfig, QCAssistant
+from .agent.runner import LlamaRunner, RunnerConfig
 from .classify import DefectClassifier
 from .gate import ESCALATE, PASS, REJECT, Calibration, SeverityConfig, grade
 from .localize import LocalizeConfig, Region, localize
+from .reference import RefConfig, RefModel, inspect_pair
 from .store import Store
 
 COLORS = {PASS: (60, 180, 60), REJECT: (40, 40, 220), ESCALATE: (0, 170, 255)}
 
 
 @dataclass
+class ProductConfig:
+    name: str = "default"
+    template: str = ""            # golden image -> reference mode
+    ref_model: str = ""           # e.g. models/deeppcb_ref
+    reject_conf: float = 0.5      # reference mode: P(defect) to reject
+    escalate_conf: float = 0.3    # reference mode: P(defect) to ask a human
+    customer_class: str = "IPC class 2"
+    station: str = "AOI-1"
+
+
+@dataclass
 class Config:
     localize: LocalizeConfig = field(default_factory=LocalizeConfig)
+    reference: RefConfig = field(default_factory=RefConfig)
     severity: SeverityConfig = field(default_factory=SeverityConfig)
     runner: RunnerConfig = field(default_factory=RunnerConfig)
+    product: ProductConfig = field(default_factory=ProductConfig)
+    advisor_variant: str = "llm_agent"
+    max_tool_rounds: int = 1
     calibration: str = "calibration.json"
     classifier_onnx: str = ""
     classifier_labels: str = ""
     db: str = "inspections.db"
     trend_window: int = 50
+    lattice_refresh: int = 30     # re-detect the lattice every N frames (same product, fixed camera)
 
     @classmethod
-    def load(cls, path: str | None) -> "Config":
+    def load(cls, path: str | None) -> Config:
         c = cls()
         if not path:
             return c
         d = tomllib.loads(Path(path).read_text())
-        for sect, obj in (("localize", c.localize), ("severity", c.severity), ("runner", c.runner)):
+        for sect in ("localize", "reference", "severity", "runner", "product"):
+            obj = getattr(c, sect)
             for k, v in d.pop(sect, {}).items():
+                if not hasattr(obj, k):
+                    raise KeyError(f"unknown key [{sect}].{k} in {path}")
                 setattr(obj, k, tuple(v) if isinstance(v, list) else v)
         for k, v in d.items():
+            if not hasattr(c, k):
+                raise KeyError(f"unknown key {k} in {path}")
             setattr(c, k, v)
         return c
 
@@ -61,33 +92,62 @@ class Inspector:
         self.calib = Calibration.load(cfg.calibration)
         self.clf = DefectClassifier(cfg.classifier_onnx or None, cfg.classifier_labels or None)
         self.store = store or Store(cfg.db)
-        self.advisor = Advisor(LlamaRunner(cfg.runner)) if advise else None
-        if self.advisor:
+        p = cfg.product
+        self.template = cv2.imread(p.template, cv2.IMREAD_GRAYSCALE) if p.template else None
+        if p.template and self.template is None:
+            raise FileNotFoundError(p.template)
+        self.ref_model = RefModel.load(p.ref_model) if (self.template is not None and p.ref_model) else None
+        self._lat, self._n = None, 0
+        self.advisor = None
+        if advise:
+            asst = QCAssistant(self.store, LlamaRunner(cfg.runner),
+                               cfg=AssistantConfig(variant=cfg.advisor_variant, max_tool_rounds=cfg.max_tool_rounds),
+                               product={"product": p.name, "customer_class": p.customer_class, "station": p.station})
+            self.advisor = Advisor(asst)
             self.advisor.start(self.store.set_advice)
+
+    def _reference(self, img: np.ndarray) -> tuple[str, float, float, list[Region]]:
+        p = self.cfg.product
+        cands, _ = inspect_pair(img, self.template, self.ref_model, self.cfg.reference, min_conf=p.escalate_conf)
+        H, W = img.shape[:2]
+        regions = []
+        for c in sorted(cands, key=lambda c: -c.conf):
+            x1, y1, x2, y2 = c.box
+            r = Region((x1, y1, x2 - x1, y2 - y1), (x2 - x1) * (y2 - y1) / float(H * W), 0.0, 0.0,
+                       max(x2 - x1, y2 - y1) / max(1, min(x2 - x1, y2 - y1)), c.label, c.conf,
+                       width_loss=float(np.clip(1.0 - c.feat[25], 0.0, 1.0)) if c.feat[21] > 0 else None)
+            regions.append(r)
+        top = regions[0].label_prob if regions else 0.0
+        decision = REJECT if top >= p.reject_conf else ESCALATE if top >= p.escalate_conf else PASS
+        return decision, top, top, regions
 
     def inspect(self, img: np.ndarray, frame: str = "") -> Result:
         t0 = time.perf_counter()
-        loc = localize(img, self.cfg.localize)
-        t1 = time.perf_counter()
-        decision = self.calib.decide(loc.score)
-        regions = loc.regions if decision != PASS else []
-        self.clf(img, regions)
+        if self.template is not None:
+            decision, score, p, regions = self._reference(img)
+            mode = "reference"
+            t1 = t2 = time.perf_counter()
+        else:
+            reuse = self._lat if (self._n % max(1, self.cfg.lattice_refresh)) else None
+            loc = localize(img, self.cfg.localize, reuse)
+            self._lat, self._n = loc.lattice, self._n + 1
+            t1 = time.perf_counter()
+            decision, score, p, mode = self.calib.decide(loc.score), loc.score, self.calib.p_defect(loc.score), loc.mode
+            regions = loc.regions if decision != PASS else []
+            self.clf(img, regions)
+            t2 = time.perf_counter()
         for r in regions:
             r.severity = grade(r, self.cfg.severity)
-        t2 = time.perf_counter()
-        p = self.calib.p_defect(loc.score)
-        timings = {"localize": round((t1 - t0) * 1e3, 1), "classify": round((t2 - t1) * 1e3, 1),
-                   "total": round((t2 - t0) * 1e3, 1)}
-        res = Result(frame, decision, loc.score, p, loc.mode, regions, timings)
-        res.row_id = self.store.add(frame=frame, decision=decision, score=round(loc.score, 3),
-                                    p_defect=round(p, 4), mode=loc.mode,
-                                    regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
+        timings = {"detect": round((t1 - t0) * 1e3, 1), "classify": round((t2 - t1) * 1e3, 1),
+                   "total": round((time.perf_counter() - t0) * 1e3, 1)}
+        res = Result(frame, decision, score, p, mode, regions, timings)
+        res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),
+                                    mode=mode, regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
         if self.advisor and decision != PASS:
-            top = regions[0] if regions else Region((0, 0, 0, 0), 0.0, loc.score, loc.score, 1.0)
-            event = {"decision": decision, "label": top.label, "severity": top.severity,
-                     "p_defect": round(p, 3), "area_frac": round(top.area_frac, 5),
-                     "n_regions": len(regions), "mode": loc.mode}
-            self.advisor.submit(res.row_id, event, self.store.trend(self.cfg.trend_window))
+            top = regions[0] if regions else Region((0, 0, 0, 0), 0.0, score, score, 1.0)
+            self.advisor.submit(res.row_id, {"decision": decision, "label": top.label, "severity": top.severity,
+                                             "p_defect": round(p, 3), "area_frac": round(top.area_frac, 5),
+                                             "n_regions": len(regions), "mode": mode})
         return res
 
     def close(self) -> None:
@@ -96,13 +156,13 @@ class Inspector:
 
 
 def annotate(img: np.ndarray, res: Result) -> np.ndarray:
-    out = img.copy()
+    out = img.copy() if img.ndim == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
     col = COLORS[res.decision]
-    for r in res.regions[:5]:
+    for r in res.regions[:20]:
         x, y, w, h = r.bbox
         cv2.rectangle(out, (x, y), (x + w, y + h), col, 2)
         cv2.putText(out, f"{r.label} {r.severity}", (x, max(12, y - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, col, 1)
     cv2.rectangle(out, (0, 0), (out.shape[1], 26), (20, 20, 20), -1)
-    cv2.putText(out, f"{res.decision}  p={res.p_defect:.2f}  score={res.score:.1f}  {res.timings_ms['total']:.0f}ms",
+    cv2.putText(out, f"{res.decision}  p={res.p_defect:.2f}  {res.mode}  {res.timings_ms['total']:.0f}ms",
                 (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, col, 1)
     return out

@@ -32,6 +32,7 @@ class LocalizeConfig:
     min_area_px: int = 12         # at work resolution
     smooth_sigma: float = 1.5
     texture_kernel_frac: float = 0.08
+    reuse_min_fit: float = 0.97   # a cached lattice is reused only if it still fits this frame (~1 degree drift)
 
 
 @dataclass
@@ -44,6 +45,7 @@ class Region:
     label: str = "unclassified"
     label_prob: float = 0.0
     severity: str = "minor"
+    width_loss: float | None = None   # reference mode: fraction of conductor width removed
 
     def as_dict(self) -> dict:
         return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in self.__dict__.items()}
@@ -57,6 +59,7 @@ class Localization:
     period_px: float | None = None
     lattice_conf: float = 0.0
     zmap: np.ndarray | None = None  # work-resolution z map (for overlays)
+    lattice: Lattice | None = None  # for reuse on the next frame
 
 
 def _gray_f32(img: np.ndarray) -> np.ndarray:
@@ -77,13 +80,22 @@ def _shift(img: np.ndarray, v: np.ndarray) -> np.ndarray:
 
 
 def _nanmedian0(stack: np.ndarray, valid: np.ndarray) -> np.ndarray:
-    """Median over axis 0 ignoring NaN; ~5x faster than np.nanmedian here."""
-    srt = np.sort(stack, axis=0)  # NaN sorts last
-    lo = np.clip((valid - 1) // 2, 0, None)[None]
-    hi = np.clip(valid // 2, 0, None)[None]
-    m = 0.5 * (np.take_along_axis(srt, lo, 0) + np.take_along_axis(srt, hi, 0))[0]
-    m[valid == 0] = np.nan
-    return m
+    """Median over axis 0 ignoring NaN. Pixels with every neighbour valid (the interior) use
+    np.partition (linear time); only the frame-edge band pays for a sort."""
+    n = stack.shape[0]
+    out = np.full(stack.shape[1:], np.nan, np.float32)
+    full = valid == n
+    if full.any():
+        sub = stack[:, full]
+        k = [(n - 1) // 2, n // 2]
+        part = np.partition(sub, k, axis=0)
+        out[full] = 0.5 * (part[k[0]] + part[k[1]])
+    edge = (~full) & (valid > 0)
+    if edge.any():
+        sub, v = np.sort(stack[:, edge], axis=0), valid[edge]
+        lo, hi = ((v - 1) // 2)[None], (v // 2)[None]
+        out[edge] = 0.5 * (np.take_along_axis(sub, lo, 0) + np.take_along_axis(sub, hi, 0))[0]
+    return out
 
 
 def lattice_residual(g: np.ndarray, lat: Lattice) -> np.ndarray:
@@ -117,6 +129,17 @@ def robust_z(r: np.ndarray) -> np.ndarray:
     return (r - med) / max(mad, 1e-4)
 
 
+def lattice_fit(g: np.ndarray, lat: Lattice) -> float:
+    """How well the image matches itself shifted by one repeat along each lattice vector (min correlation)."""
+    cs = []
+    for v in real_basis(lat):
+        sh = _shift(g, v)
+        ok = ~np.isnan(sh)
+        x, y = g[ok] - g[ok].mean(), sh[ok] - sh[ok].mean()
+        cs.append(float((x * y).sum() / max(1e-9, np.sqrt((x * x).sum() * (y * y).sum()))))
+    return min(cs)
+
+
 def _usable(lat: Lattice, shape: tuple[int, int], cfg: LocalizeConfig) -> bool:
     if lat.confidence < cfg.lattice_min_conf or not np.isfinite(lat.period_px):
         return False
@@ -125,13 +148,17 @@ def _usable(lat: Lattice, shape: tuple[int, int], cfg: LocalizeConfig) -> bool:
     return 4.0 <= span <= min(shape) / 4.0  # need >= 2 repeats each side
 
 
-def localize(img: np.ndarray, cfg: LocalizeConfig | None = None) -> Localization:
+def localize(img: np.ndarray, cfg: LocalizeConfig | None = None, lattice: Lattice | None = None) -> Localization:
+    """`lattice`: reuse a lattice from an earlier frame of the same product (skips the FFT)."""
     cfg = cfg or LocalizeConfig()
     H, W = img.shape[:2]
     s = min(1.0, cfg.work_px / max(H, W))
     g = _gray_f32(cv2.resize(img, (round(W * s), round(H * s)), interpolation=cv2.INTER_AREA) if s < 1 else img)
 
-    lat = detect_lattice(g)
+    if lattice is not None and np.isfinite(lattice.period_px) and lattice_fit(g, lattice) >= cfg.reuse_min_fit:
+        lat = lattice
+    else:
+        lat = detect_lattice(g)
     if _usable(lat, g.shape, cfg):
         mode, r = "lattice", lattice_residual(g, lat)
     else:
@@ -159,4 +186,4 @@ def localize(img: np.ndarray, cfg: LocalizeConfig | None = None) -> Localization
 
     return Localization(mode=mode, score=float(z.max()), regions=regions,
                         period_px=float(lat.period_px / s) if mode == "lattice" else None,
-                        lattice_conf=float(lat.confidence), zmap=z)
+                        lattice_conf=float(lat.confidence), zmap=z, lattice=lat if mode == "lattice" else None)

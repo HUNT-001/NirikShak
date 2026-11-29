@@ -65,7 +65,7 @@ class Calibration:
         Path(path).write_text(json.dumps(asdict(self), indent=2))
 
     @classmethod
-    def load(cls, path: Path | str | None) -> "Calibration":
+    def load(cls, path: Path | str | None) -> Calibration:
         if path and Path(path).exists():
             return cls(**json.loads(Path(path).read_text()))
         return cls()
@@ -112,9 +112,12 @@ class SeverityConfig:
     critical_area_frac: float = 0.02
     major_area_frac: float = 0.004
     major_peak_z: float = 25.0
+    max_width_loss: float = 0.2      # IPC class 2: >20% conductor width loss is a major defect
 
 
 def grade(r: Region, cfg: SeverityConfig) -> str:
+    if r.width_loss is not None and r.label in ("mousebite", "pin-hole"):
+        return "major" if r.width_loss > cfg.max_width_loss else "minor"
     if r.label in cfg.critical_labels or r.area_frac >= cfg.critical_area_frac:
         return "critical"
     if r.area_frac >= cfg.major_area_frac or r.peak_z >= cfg.major_peak_z:
