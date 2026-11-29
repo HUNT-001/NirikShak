@@ -78,6 +78,8 @@ jobs:
         run: |
           ET_ROOT=$PWD/executorch LLAMA_DIR=$PWD/llama/original \
             bash scripts/export_llama.sh "${{ inputs.group_size }}" 4,32 "${{ inputs.max_seq }}" "$PWD/out/llama3_2_1b.pte"
-          cp llama/original/tokenizer.model out/
+          mkdir -p out && cp llama/original/tokenizer.model out/
+          ls -lh out
       - uses: actions/upload-artifact@v4
-        with: {name: llama-model, path: out/, retention-days: 1}
+        if: always()
+        with: {name: llama-model, path: out/, retention-days: 1, if-no-files-found: warn}
