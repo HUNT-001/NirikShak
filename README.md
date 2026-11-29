@@ -2,111 +2,105 @@
 
 **Bharat AI-SoC Challenge 2026–27 · Problem Statement 5: Real-Time Industrial Defect Detection & Quality-Control Assistant**
 
-Nirikshak inspects parts on an Arm device, flags defects without needing a labelled defect set, says when it is unsure, and gives the operator an action from Llama 3.2 running on-device through ExecuTorch. Nothing goes to the cloud.
+Nirikshak inspects parts on an Arm device, says when it is not sure, and gives the operator a disposition and a concrete check from Llama 3.2 1B running on-device through ExecuTorch. Nothing goes to the cloud.
+
+<p align="center"><img src="docs/media/deeppcb_example.jpg" width="420" alt="DeepPCB test board: all nine defects found and typed in 35 ms on CPU"></p>
+
+## Results
+
+| | Nirikshak | Baselines on the same data and machine |
+|---|---|---|
+| **DeepPCB** (official split and metric) | **0.943 F1, 0.950 mAP** (class-aware), 34 ms/image, CPU only, 4.3 MB model | naive XOR: 0.013 F1 · aligned diff without classifier: 0.43 F1 (any class) · authors' supervised CNN on GPU: 0.982 F1 (quoted) |
+| **QC assistant** (35 golden line situations) | policy guard: 100% actions, 0% unsafe, 100% grounded checks | rule table: 85.7% actions, **14.3% unsafe**, 0% grounded |
+| **Training-free periodic mode** (synthetic) | 0 false rejects, 3 escapes out of 43 defects, ~210 ms/frame at 512 px | – |
+
+Full tables, settings and caveats: [docs/BENCHMARKS.md](docs/BENCHMARKS.md). Next steps: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## How it works
 
 ```
-camera ─► localize (training-free)        lattice FFT → compare each repeat with its 24 neighbours
-       │                                  (PCB, wafer, fabric, grids) · texture residual otherwise
-       ├► classify defect type            MobileNetV3 ONNX via OpenCV DNN (optional)
-       ├► grade severity                  critical / major / minor
-       ├► calibrated gate                 PASS · REJECT · ESCALATE (system not sure → human)
-       ├► SQLite log + dashboard          http://<device>:8000
-       └► advisor (REJECT/ESCALATE only, async)
-              Llama 3.2 1B Instruct · ExecuTorch XNNPACK · quant config picked by Anvil for this device
-              → {action, root_cause, operator_check, urgency}; rule fallback if output is invalid
+camera ─► detect ──┬─ reference mode (golden image): ECC affine align → tolerant diff → topology + appearance features
+                   │                                  → random forest: open / short / mousebite / spur / copper / pin-hole / false alarm
+                   └─ auto mode (no golden image):   lattice FFT → compare each repeat with its 24 neighbours (periodic parts)
+                                                      or median-background residual (textures) → robust z-scores
+       ─► severity (IPC width-loss rule for bites and pin-holes) ─► gate: PASS · REJECT · ESCALATE (not sure → human)
+       ─► SQLite log + dashboard (http://<device>:8000)
+       ─► QC assistant, async, only for REJECT/ESCALATE, bursts coalesced into one call
+            facts computed in code: line trend, same-type and same-location repeats, matching procedure and policy
+            → packed into the exported context window by priority (token budget, truncation report)
+            → Llama 3.2 1B (ExecuTorch, XNNPACK 8da4w) answers JSON or calls tools: get_line_trend · get_similar_events · lookup_sop · get_product_info
+            → validate → guard (policy floor: critical never CONTINUE; ceiling: no STOP_LINE without repeat evidence)
+            → fallback: deterministic policy engine, labelled as such
 ```
 
-## PS5 requirements → where they are met
+Vision and LLM are separate pipelines, as PS5 asks: vision runs in OpenCV on the CPU in the capture loop; Llama runs in ExecuTorch on the CPU in a worker thread.
 
-| Requirement | Implementation |
+## PS5 requirements → code
+
+| Requirement | Where |
 |---|---|
-| Detect surface defects, cracks, anomalies | `nirikshak/localize.py`: lattice-neighbour residual (periodic) / median background residual (stochastic), robust z-scores |
-| Classify defect type and severity | `classify.py` (ONNX, trained by `scripts/train_classifier.py`), `gate.grade` |
-| Alert operators with actionable recommendations | `advisor.py` + dashboard (`server.py`) |
-| Log inspection results | `store.py` (SQLite: decision, score, regions, latency, advice) |
-| Real time at the edge, no cloud | everything runs on the device; LLM is event-driven so it never limits frame rate |
-| **Llama + ExecuTorch on-device (required)** | `scripts/export_llama.sh` (8da4w XNNPACK `.pte`), `scripts/build_runner_android.sh` (`llama_main`), `advisor.LlamaRunner` |
-| Separate vision/LLM pipelines documented | Vision: OpenCV on CPU. LLM: ExecuTorch on CPU, separate worker thread. No NPU is used on the phone. |
+| Detect surface defects, cracks, anomalies | `reference.py` (golden image), `localize.py` (lattice / texture) |
+| Classify type and severity | `reference.RefModel`, `classify.py` (ONNX), `gate.grade` |
+| Alert operators with actionable recommendations | `agent/assistant.py`, `server.py` dashboard |
+| Log inspection results | `store.py` (decision, regions, latency, advice) |
+| Real time at the edge, no cloud | all on device; LLM off the capture path |
+| **Llama + ExecuTorch on device** | `scripts/export_llama.sh`, `scripts/build_runner_android.sh`, `agent/runner.py` |
 
-## What is different
-
-1. **No defect training data needed to start.** DriftSense's lattice stage recovers the repeat vectors of a periodic part; a defect exists in one repeat only, so the median of the neighbours rejects it. New product, no retraining.
-2. **It knows when it is unsure.** Thresholds are fitted to target escape and false-reject rates; the Wilson 95% upper bounds are reported. Parts in between go to a human (ESCALATE), not a guess.
-3. **The LLM is tuned to the device.** Anvil searches ExecuTorch export knobs (group size, embedding quant, context, threads) under a task-quality floor measured on `data/golden_advice.jsonl`, in a fraction of the grid's evaluations.
-
-## Quick start (no dataset, no device)
+## Quick start (no device, no dataset)
 
 ```bash
-pip install -e .            # numpy + opencv only
-nirikshak demo --n 150      # synthetic PCB-like parts: calibrate, run, score escapes/false rejects
-nirikshak demo --serve 8000 # same, with the dashboard
-pytest -q                   # 30 tests (pipeline, gate, advisor with a stand-in runner, dashboard, Anvil)
+pip install -e .[dev]
+make test                          # 39 tests: detection, gate, agent loop with a stand-in runner, context budget, dashboard, benchmarks
+nirikshak demo --n 150 --serve 8000
+nirikshak eval-advisor --variants rules,policy
 ```
 
-## On the device
+## Reproduce the DeepPCB result
 
-**Android phone (Termux), e.g. iQOO Z7s / Snapdragon 695** or **Raspberry Pi 5**:
+```bash
+git clone https://github.com/tangsanli5201/DeepPCB data/DeepPCB
+make bench-deeppcb                 # trains on trainval (~30 s), evaluates on test, writes docs/bench_deeppcb.json
+```
+
+A trained model is included (`models/deeppcb_ref.*`), so reference mode works without retraining.
+
+## On the device (Android Termux or Raspberry Pi 5)
 
 ```bash
 bash scripts/setup_device.sh
-nirikshak --config configs/default.toml run --source http://127.0.0.1:8080/shot.jpg --serve 8000   # phone: IP Webcam app
-nirikshak --config configs/default.toml run --source 0 --serve 8000                                   # Pi: USB camera
+nirikshak --config configs/default.toml run --source http://127.0.0.1:8080/shot.jpg --serve 8000   # phone + IP Webcam app
+nirikshak --config configs/default.toml run --source 0 --serve 8000                                   # Pi + USB camera
 ```
 
-**Llama 3.2 1B via ExecuTorch** (export on the laptop, run on the device):
+Golden-image mode: set `[product] template = "golden.png"` and `ref_model = "models/deeppcb_ref"` in the config.
+
+## Llama 3.2 on ExecuTorch
 
 ```bash
 export ET_ROOT=~/executorch LLAMA_DIR=~/Llama-3.2-1B-Instruct/original ANDROID_NDK=~/android-ndk
-bash scripts/export_llama.sh 64 4,32 384 models/llm/llama3_2_1b.pte
-bash scripts/build_runner_android.sh            # cross-compiles and pushes llama_main
-# set [runner] mode = "local" (on device) or "adb" (laptop drives the phone) in configs/default.toml
-nirikshak --config configs/default.toml advise --event '{"decision":"REJECT","label":"scratch","severity":"critical"}'
+bash scripts/export_llama.sh 64 4,32 1024 models/llm/llama3_2_1b.pte     # group size, embedding quant, context window
+bash scripts/build_runner_android.sh                                     # cross-compile and push llama_main
+# configs/default.toml: [runner] mode = "adb" (laptop drives the phone) or "local" (on the device)
+nirikshak --config configs/default.toml advise --event '{"decision":"REJECT","label":"open","severity":"critical"}'
+nirikshak --config configs/default.toml eval-advisor                     # all variants, on the device
+nirikshak --config configs/default.toml tune-llm --budget 12             # Anvil: pick the export config for this device
 ```
 
-**Tune the LLM for the device (Anvil):**
-
-```bash
-nirikshak --config configs/default.toml tune-llm --budget 12 --quality-floor 0.9 --size-budget-mb 1200
-nirikshak tune-llm --mock      # same search against an analytic model, no hardware
-```
-
-**Calibrate on real data** (e.g. MVTec AD `grid`, `carpet`, `tile`; DeepPCB):
-
-```bash
-nirikshak calibrate --good data/mvtec/grid/test/good --defect data/mvtec/grid/test --out calibration.json
-```
-
-**Train the defect-type classifier** (laptop GPU; NEU-CLS + MVTec/DeepPCB crops in ImageFolder layout):
-
-```bash
-pip install -e .[train]
-python scripts/train_classifier.py --data data/cls --out models/defect_cls.onnx
-```
-
-## Current results (synthetic sanity set, laptop CPU)
-
-| Metric | Value |
-|---|---|
-| Parts | 150 (43 defective) |
-| False rejects | 0 |
-| Escapes | 3 (small, low-contrast contamination) |
-| Localize latency p50 | ~300 ms at 512 px |
-| Anvil (mock) | feasible config in 9 of 72 evaluations |
-
-Device numbers (Z7s / Pi 5) and MVTec/NEU results are the next step and will be added from measured runs only.
+The context window is managed explicitly: the prompt is packed against `seq_len − max_new_tokens − tool-round reserve`, with exact Llama 3 token counts when `tiktoken` is installed (conservative estimate otherwise). Every answer reports what was kept, cut and dropped.
 
 ## Layout
 
 ```
-nirikshak/   localize · lattice (from DriftSense) · classify · gate · advisor · llm_tune · store · server · cli · synth
-anvil/       quantization-search agent (from adaptive-llm-quantization)
-scripts/     export_llama.sh · build_runner_android.sh · setup_device.sh · train_classifier.py
-data/        golden_advice.jsonl (advisor quality set)
-configs/     default.toml
+nirikshak/
+  reference.py  localize.py  lattice.py  gate.py  classify.py      vision + decision
+  pipeline.py  store.py  server.py  source.py  cli.py              runtime
+  agent/  assistant.py  context.py  tools.py  knowledge.py  runner.py  evaluate.py  kb/*.md
+  bench.py  llm_tune.py  synth.py                                  benchmarks, Anvil, synthetic data
+anvil/          quantization-search agent (from adaptive-llm-quantization)
+scripts/        export_llama.sh  build_runner_android.sh  setup_device.sh  train_classifier.py  make_golden.py
+data/           golden_advice.jsonl          configs/  default.toml          docs/  BENCHMARKS.md  ROADMAP.md
 ```
 
-Builds on my earlier work: [DriftSense](https://github.com/HUNT-001/DriftSense) (lattice localisation, calibrated confidence) and [adaptive-llm-quantization](https://github.com/HUNT-001/adaptive-llm-quantization) (Anvil).
-
-ExecuTorch commands follow `examples/models/llama/README.md`. Pin the ExecuTorch tag you build with; newer tags move the export entry point to `extension/llm/export`.
+Builds on my earlier work: [DriftSense](https://github.com/HUNT-001/DriftSense) (lattice localisation, calibrated confidence) and [adaptive-llm-quantization](https://github.com/HUNT-001/adaptive-llm-quantization) (Anvil). DeepPCB dataset: Tang et al., [github.com/tangsanli5201/DeepPCB](https://github.com/tangsanli5201/DeepPCB).
 
 MIT licence.
