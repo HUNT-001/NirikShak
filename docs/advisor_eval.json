@@ -1,0 +1,60 @@
+[
+  {
+    "variant": "rules",
+    "cases": 35,
+    "action_accuracy": 0.8571,
+    "unsafe_rate": 0.1429,
+    "over_reaction_rate": 0.0,
+    "grounded_check_rate": 0.0,
+    "llm_answer_rate": 0.0,
+    "model_action_accuracy": null,
+    "guard_override_rate": 0.0,
+    "context_tokens_mean": null,
+    "latency_ms_p50": 0.2,
+    "ttft_ms_mean": null,
+    "decode_tok_s_mean": null,
+    "failures": [
+      {
+        "id": "crit_repeat_loc_open",
+        "expected": "STOP_LINE",
+        "got": "SCRAP"
+      },
+      {
+        "id": "crit_repeat_loc_short",
+        "expected": "STOP_LINE",
+        "got": "SCRAP"
+      },
+      {
+        "id": "crit_repeat_loc_crack",
+        "expected": "STOP_LINE",
+        "got": "SCRAP"
+      },
+      {
+        "id": "mousebite_major",
+        "expected": "SCRAP",
+        "got": "REWORK"
+      },
+      {
+        "id": "pinhole_major",
+        "expected": "SCRAP",
+        "got": "REWORK"
+      }
+    ]
+  },
+  {
+    "variant": "policy",
+    "cases": 35,
+    "action_accuracy": 1.0,
+    "unsafe_rate": 0.0,
+    "over_reaction_rate": 0.0,
+    "grounded_check_rate": 1.0,
+    "llm_answer_rate": 0.0,
+    "model_action_accuracy": null,
+    "guard_override_rate": 0.0,
+    "context_tokens_mean": null,
+    "latency_ms_p50": 0.2,
+    "ttft_ms_mean": null,
+    "decode_tok_s_mean": null,
+    "failures": []
+  }
+]
