@@ -6,11 +6,12 @@ ExecuTorch's XNNPACK export options instead of GGUF per-layer types:
 
   group_size        : 8da4w linear-weight quant group (32 | 64 | 128 | 256)
   embedding_quantize: None | "8,0" | "4,32"
-  max_seq_length    : 384 | 768
+  max_seq_length    : 768 | 1024 | 1536 (the agent's context window)
   threads           : runner --cpu_threads (runtime only, no re-export)
 
-Quality is task accuracy on data/golden_advice.jsonl (valid JSON + correct
-action), not wikitext perplexity: it measures the job the model does here.
+Quality is the agent's own action accuracy (before the safety guard) on
+data/golden_advice.jsonl, run end to end with context packing and tools, not
+wikitext perplexity: it measures the job the model does here.
 
 Search = Anvil-style greedy coordinate ascent with caching. Each evaluation
 costs an export (~minutes) plus on-device runs, so the point is to find a good
@@ -21,19 +22,20 @@ from __future__ import annotations
 import itertools
 import json
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Callable
 
 from anvil.model import Metrics
 from anvil.objective import Objective
 
-from .advisor import SYSTEM, LlamaRunner, RunnerConfig, build_event_text, chat_prompt, extract_json
+from .agent.evaluate import evaluate
+from .agent.runner import LlamaRunner, RunnerConfig
 
 SPACE = {
     "group_size": (32, 64, 128, 256),
     "embedding_quantize": (None, "8,0", "4,32"),
-    "max_seq_length": (384, 768),
+    "max_seq_length": (768, 1024, 1536),
     "threads": (2, 4, 6),
 }
 
@@ -42,7 +44,7 @@ SPACE = {
 class ETConfig:
     group_size: int = 128
     embedding_quantize: str | None = "4,32"
-    max_seq_length: int = 384
+    max_seq_length: int = 1024
     threads: int = 4
 
     def export_key(self) -> str:
@@ -54,7 +56,7 @@ def grid_size() -> int:
 
 
 def load_golden(path: Path | str) -> list[dict]:
-    return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
+    return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]  # same format as agent.evaluate
 
 
 # --------------------------------------------------------------------------
@@ -82,17 +84,9 @@ class RealEvaluator:
             subprocess.run(["adb", "push", str(pte), f"{rc.workdir}/{pte.name}"], check=True, capture_output=True)
         else:
             rc = replace(rc, model=str(pte))
-        runner, ok, ttft, tok_s = LlamaRunner(rc), 0, [], []
-        for g in self.golden:
-            text, st = runner.generate(chat_prompt(SYSTEM, build_event_text(g["event"], g["trend"])))
-            d = extract_json(text)
-            ok += int(bool(d) and d["action"] == g["expected_action"])
-            if st.get("ttft_ms"):
-                ttft.append(st["ttft_ms"])
-            if st.get("decode_tok_s"):
-                tok_s.append(st["decode_tok_s"])
-        return Metrics(latency_ms=sum(ttft) / max(1, len(ttft)), memory_mb=pte.stat().st_size / 2**20,
-                       accuracy=ok / len(self.golden), throughput=sum(tok_s) / max(1, len(tok_s)))
+        r = evaluate(self.golden, "llm_agent", LlamaRunner(rc))
+        return Metrics(latency_ms=r["ttft_ms_mean"] or 1e6, memory_mb=pte.stat().st_size / 2**20,
+                       accuracy=r["model_action_accuracy"] or 0.0, throughput=r["decode_tok_s_mean"] or 0.0)
 
 
 def mock_evaluator(c: ETConfig) -> Metrics:
@@ -102,7 +96,7 @@ def mock_evaluator(c: ETConfig) -> Metrics:
     thr = {2: 1.0, 4: 1.35, 6: 1.25}[c.threads]          # little cores hurt past 4
     gs_speed = {32: 0.86, 64: 0.95, 128: 1.0, 256: 1.02}[c.group_size]
     tok_s = 9.0 * thr * gs_speed * (1.0 + 0.15 * (1002.0 - emb_mb) / 1002.0)
-    ttft = 2600.0 / (thr * gs_speed) * (c.max_seq_length / 384) ** 0.25
+    ttft = 2600.0 / (thr * gs_speed) * (c.max_seq_length / 1024) ** 0.25
     acc = 0.94 - {32: 0.0, 64: 0.01, 128: 0.03, 256: 0.08}[c.group_size] - \
         {None: 0.0, "8,0": 0.0, "4,32": 0.02}[c.embedding_quantize]
     return Metrics(latency_ms=ttft, memory_mb=mem, accuracy=acc, throughput=tok_s)

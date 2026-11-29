@@ -5,7 +5,7 @@
 #        LLAMA_DIR=dir with consolidated.00.pth, params.json, tokenizer.model
 #        (Meta "original" checkpoint from huggingface.co/meta-llama/Llama-3.2-1B-Instruct, licence required)
 set -euo pipefail
-GS=${1:-128}; EMB=${2:-4,32}; SEQ=${3:-384}; OUT=$(realpath -m "${4:-llama3_2_1b.pte}")
+GS=${1:-128}; EMB=${2:-4,32}; SEQ=${3:-1024}; OUT=$(realpath -m "${4:-llama3_2_1b.pte}")
 : "${ET_ROOT:?set ET_ROOT}"; : "${LLAMA_DIR:?set LLAMA_DIR}"
 EMB_ARGS=(); [[ "$EMB" != "none" ]] && EMB_ARGS=(--embedding-quantize "$EMB")
 cd "$ET_ROOT"
