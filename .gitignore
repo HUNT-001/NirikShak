@@ -4,9 +4,15 @@ __pycache__/
 *.pte
 *.pth
 *.onnx
-models/
+models/*
+!models/deeppcb_ref.json
+!models/deeppcb_ref.rtrees.yml.gz
 demo_out/
 calibration.json
 tune_report.json
+/advisor_eval.json
 data/raw/
+data/DeepPCB/
 .venv/
+.ruff_cache/
+.pytest_cache/
