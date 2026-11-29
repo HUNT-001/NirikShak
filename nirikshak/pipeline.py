@@ -7,6 +7,7 @@ Detection mode per product:
 from __future__ import annotations
 
 import time
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
