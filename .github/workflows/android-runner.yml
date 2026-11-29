@@ -1,0 +1,50 @@
+name: android-runner
+# Cross-compiles the ExecuTorch llama_main runner for Android arm64 (XNNPACK + KleidiAI).
+# Run: Actions tab -> android-runner -> Run workflow, then download the "llama_main-arm64" artifact.
+on:
+  workflow_dispatch:
+env:
+  ET_TAG: v1.6.0          # export the .pte with this same tag (PTE files are only guaranteed on the same/next release)
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Fetch ExecuTorch
+        run: git clone --branch "$ET_TAG" --depth 1 --recurse-submodules --shallow-submodules https://github.com/pytorch/executorch.git
+      - name: Python deps (needed by kernel codegen)
+        working-directory: executorch
+        run: ./install_executorch.sh
+      - name: Build libraries
+        working-directory: executorch
+        run: |
+          export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME"
+          cmake -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 \
+            -DCMAKE_INSTALL_PREFIX=cmake-out-android -DCMAKE_BUILD_TYPE=Release \
+            -DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON -DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_MODULE=ON -DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON -DEXECUTORCH_BUILD_EXTENSION_LLM=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON -DEXECUTORCH_ENABLE_LOGGING=1 \
+            -DPYTHON_EXECUTABLE=python -DEXECUTORCH_BUILD_XNNPACK=ON \
+            -DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON -DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON \
+            -DEXECUTORCH_BUILD_KERNELS_LLM=ON -Bcmake-out-android .
+          cmake --build cmake-out-android -j"$(nproc)" --target install --config Release
+      - name: Build llama_main
+        working-directory: executorch
+        run: |
+          export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME"
+          cmake -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 \
+            -DCMAKE_INSTALL_PREFIX=cmake-out-android -DCMAKE_BUILD_TYPE=Release \
+            -DPYTHON_EXECUTABLE=python -DEXECUTORCH_BUILD_XNNPACK=ON \
+            -DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON -DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON \
+            -DEXECUTORCH_BUILD_KERNELS_LLM=ON -DSUPPORT_REGEX_LOOKAHEAD=ON \
+            -Bcmake-out-android/examples/models/llama examples/models/llama
+          cmake --build cmake-out-android/examples/models/llama -j"$(nproc)" --config Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llama_main-arm64
+          path: executorch/cmake-out-android/examples/models/llama/llama_main
