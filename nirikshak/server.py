@@ -13,29 +13,70 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .store import Store
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nirikshak QC</title><style>
-body{font:14px system-ui,sans-serif;margin:0;background:#111;color:#eee}header{padding:10px 16px;background:#1b1b1b}
-main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;padding:12px}
-img{width:100%;border-radius:6px;background:#000}.k{display:flex;gap:10px;margin:8px 0}
-.k div{flex:1;background:#1e1e1e;border-radius:6px;padding:8px}.k b{display:block;font-size:20px}
-.ev{background:#1e1e1e;border-radius:6px;padding:8px;margin-bottom:8px;border-left:4px solid #888}
-.REJECT{border-color:#e33}.ESCALATE{border-color:#fa0}.PASS{border-color:#3b3}small{color:#aaa}
-@media(max-width:800px){main{grid-template-columns:1fr}}</style></head><body>
-<header><b>Nirikshak</b> on-device quality control</header><main><section><img id="f" src="/frame.jpg">
-<div class="k" id="k"></div></section><section id="ev"></section></main><script>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f30;--line:#232d42;--tx:#e8edf7;--mut:#8b97b0;--pass:#22c55e;--rej:#ef4444;--esc:#f59e0b;--acc:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#15213a 0,var(--bg) 60%);color:var(--tx);font:14px/1.45 Inter,system-ui,Segoe UI,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:rgba(11,15,23,.8);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#38bdf8,#6366f1);display:grid;place-items:center;font-weight:800;color:#fff}
+h1{font-size:17px;margin:0;letter-spacing:.2px}h1 span{display:block;font-size:11.5px;font-weight:500;color:var(--mut)}
+.sp{flex:1}.pill{display:flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--pass);box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:p 1.6s infinite}
+@keyframes p{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;padding:18px 22px;max-width:1500px;margin:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+.vw{position:relative;border-radius:10px;overflow:hidden;background:#000;min-height:160px}.vw img{display:block;width:100%}
+.badge{position:absolute;left:12px;bottom:12px;padding:5px 11px;border-radius:8px;font-weight:700;font-size:13px;color:#fff}
+.b-REJECT{background:var(--rej)}.b-PASS{background:var(--pass)}.b-ESCALATE{background:var(--esc);color:#111}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.k{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-top:3px solid var(--c)}
+.k small{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.7px}.k b{display:block;font-size:28px;margin-top:2px}
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--panel2);margin:14px 0 6px}.bar i{display:block;transition:width .5s}
+.lg{display:flex;gap:16px;color:var(--mut);font-size:12px}.lg u{text-decoration:none}.lg u:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+svg{width:100%;height:56px;display:block;margin-top:6px}
+.ev{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;margin-bottom:10px;animation:in .35s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.r1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--c);color:#fff}
+.chip{font-size:11.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mut)}.fr{margin-left:auto;color:var(--mut);font-size:12px}
+.act{margin-top:9px;padding:10px 12px;border-radius:9px;background:#0e1524;border:1px solid var(--line)}
+.act b{font-size:14px}.u{font-size:11px;padding:2px 7px;border-radius:5px;margin-left:6px;background:#26324d;color:var(--acc);font-weight:600;text-transform:uppercase}
+.act p{margin:5px 0 0;color:#c8d1e4}.act small{display:block;margin-top:5px;color:var(--mut)}
+.run{color:var(--mut);margin-top:8px;font-size:12.5px}.empty{color:var(--mut);padding:30px;text-align:center}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.kp{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><div class="logo">N</div><h1>Nirikshak<span>On-device industrial quality control · Arm SoC · Llama 3.2 1B</span></h1><div class="sp"></div>
+<div class="pill"><span class="dot"></span><span id="st">live</span></div></header>
+<main><section><div class="card"><div class="hd"><span>Live inspection</span><span id="fn"></span></div>
+<div class="vw"><img id="f" alt="frame"><div class="badge" id="bd" style="display:none"></div></div>
+<div class="kp" id="k"></div></div></section>
+<section><div class="card"><div class="hd"><span>Line health</span><span id="lat"></span></div>
+<div class="bar" id="bar"></div><div class="lg"><u style="--c:var(--pass)">Pass</u><u style="--c:var(--rej)">Reject</u><u style="--c:var(--esc)">Escalate</u></div>
+<svg id="sp" viewBox="0 0 300 56" preserveAspectRatio="none"></svg></div>
+<div class="hd" style="margin:16px 4px 10px"><span>Defects and recommended actions</span></div><div id="ev"></div></section></main>
+<script>
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CL={PASS:'var(--pass)',REJECT:'var(--rej)',ESCALATE:'var(--esc)'};
+const src=a=>a.source==='policy'?'policy engine':(String(a.source).startsWith('llama')?'Llama 3.2 1B · ExecuTorch (on-device)':esc(a.source));
 async function tick(){try{
  document.getElementById('f').src='/frame.jpg?'+Date.now();
  const s=await (await fetch('/api/stats')).json(),r=await (await fetch('/api/recent')).json();
- const c=d=>(s.decisions[d]||{}).count||0;
- document.getElementById('k').innerHTML=`<div>PASS<b>${c('PASS')}</b></div><div>REJECT<b>${c('REJECT')}</b></div>
- <div>ESCALATE<b>${c('ESCALATE')}</b></div><div>defect rate<b>${(100*s.trend.defect_rate).toFixed(1)}%</b></div>`;
- document.getElementById('ev').innerHTML=r.filter(e=>e.decision!=='PASS').slice(0,12).map(e=>{const a=e.advice;
-  return `<div class="ev ${e.decision}"><b>${e.decision}</b> ${esc(e.top_label)} · ${esc(e.top_severity)}
-  <small>p=${e.p_defect} · ${e.latency_ms} ms · ${esc(e.frame)}</small><br>${a?`<b>${esc(a.action)}</b> (${esc(a.urgency)}) ${esc(a.root_cause)}<br>
-  <small>Check: ${esc(a.operator_check)} · ${esc(a.source)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small>`:'<small>advisor running…</small>'}</div>`}).join('');
-}catch(e){}}setInterval(tick,1000);tick();</script></body></html>"""
+ const c=d=>(s.decisions[d]||{}).count||0,P=c('PASS'),R=c('REJECT'),E=c('ESCALATE'),T=Math.max(1,P+R+E);
+ document.getElementById('k').innerHTML=[['Pass',P,CL.PASS],['Reject',R,CL.REJECT],['Escalate',E,CL.ESCALATE],['Defect rate',(100*s.trend.defect_rate).toFixed(1)+'%','var(--acc)']]
+  .map(x=>`<div class="k" style="--c:${x[2]}"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('');
+ document.getElementById('bar').innerHTML=[[P,CL.PASS],[R,CL.REJECT],[E,CL.ESCALATE]].map(x=>`<i style="width:${100*x[0]/T}%;background:${x[1]}"></i>`).join('');
+ if(r.length){const l=r[0],b=document.getElementById('bd');b.style.display='block';b.className='badge b-'+l.decision;b.textContent=l.decision+' · p='+l.p_defect;
+  document.getElementById('fn').textContent=l.frame+' · '+l.latency_ms+' ms';
+  const ls=r.slice(0,40).map(e=>e.latency_ms).reverse(),mx=Math.max(...ls,1),mn=Math.min(...ls);
+  document.getElementById('lat').textContent='latency p50 '+ls.slice().sort((a,b)=>a-b)[Math.floor(ls.length/2)].toFixed(0)+' ms';
+  document.getElementById('sp').innerHTML='<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="'+ls.map((v,i)=>(i*300/Math.max(1,ls.length-1)).toFixed(1)+','+(52-44*(v-mn)/Math.max(1,mx-mn)).toFixed(1)).join(' ')+'"/>';}
+ const d=r.filter(e=>e.decision!=='PASS').slice(0,10);
+ document.getElementById('ev').innerHTML=d.length?d.map(e=>{const a=e.advice,col=CL[e.decision];
+  return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label)}</b><span class="chip">${esc(e.top_severity)}</span><span class="fr">${esc(e.frame)} · ${e.latency_ms} ms</span></div>`+
+  (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.root_cause)}</p><small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
+}catch(e){document.getElementById('st').textContent='offline'}}
+setInterval(tick,1000);tick();
+</script></body></html>"""
 
 
 class LiveState:
