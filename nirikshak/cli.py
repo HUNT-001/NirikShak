@@ -36,6 +36,21 @@ def cmd_calibrate(a: argparse.Namespace, cfg: Config) -> None:
     print(json.dumps({"t_pass": round(cal.t_pass, 3), "t_reject": round(cal.t_reject, 3), **cal.report}, indent=2))
 
 
+def _pairs(insp: Inspector, folder: str, limit: int | None):
+    """DeepPCB layout: NAME_test.jpg is inspected against its own golden NAME_temp.jpg (reference mode)."""
+    n = 0
+    for t in sorted(Path(folder).rglob("*_test.*")):
+        tmp = t.with_name(t.name.replace("_test", "_temp"))
+        img, gold = cv2.imread(str(t), cv2.IMREAD_COLOR), cv2.imread(str(tmp), cv2.IMREAD_GRAYSCALE)
+        if img is None or gold is None:
+            continue
+        insp.template = gold
+        yield t.name, img
+        n += 1
+        if limit is not None and n >= limit:
+            return
+
+
 def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     insp = Inspector(cfg, advise=not a.no_advise)
     live = None
@@ -50,7 +65,7 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     counts: dict[str, int] = {}
     lat: list[float] = []
     t0 = time.perf_counter()
-    for name, img in frames(a.source, a.max, a.fps):
+    for name, img in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)):
         res = insp.inspect(img, name)
         counts[res.decision] = counts.get(res.decision, 0) + 1
         lat.append(res.timings_ms["total"])
@@ -159,6 +174,7 @@ def main(argv: list[str] | None = None) -> None:
 
     r = sub.add_parser("run")
     r.add_argument("--source", required=True)
+    r.add_argument("--pairs", action="store_true", help="source is a DeepPCB folder: *_test.jpg vs its *_temp.jpg golden")
     r.add_argument("--serve", type=int, default=None)
     r.add_argument("--hold", action="store_true", help="keep dashboard up after the source ends")
     r.add_argument("--save-dir")

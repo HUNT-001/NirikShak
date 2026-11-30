@@ -97,7 +97,7 @@ class Inspector:
         self.template = cv2.imread(p.template, cv2.IMREAD_GRAYSCALE) if p.template else None
         if p.template and self.template is None:
             raise FileNotFoundError(p.template)
-        self.ref_model = RefModel.load(p.ref_model) if (self.template is not None and p.ref_model) else None
+        self.ref_model = RefModel.load(p.ref_model) if p.ref_model else None
         self._lat, self._n = None, 0
         self.advisor = None
         if advise:
