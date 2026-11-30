@@ -1,106 +1,205 @@
-# Nirikshak: on-device defect inspection with a Llama QC assistant
+<div align="center">
 
-**Bharat AI-SoC Challenge 2026–27 · Problem Statement 5: Real-Time Industrial Defect Detection & Quality-Control Assistant**
+# Nirikshak
 
-Nirikshak inspects parts on an Arm device, says when it is not sure, and gives the operator a disposition and a concrete check from Llama 3.2 1B running on-device through ExecuTorch. Nothing goes to the cloud.
+### Real-time industrial defect detection and a quality-control assistant, entirely on an Arm smartphone
 
-<p align="center"><img src="docs/media/deeppcb_example.jpg" width="420" alt="DeepPCB test board: all nine defects found and typed in 35 ms on CPU"></p>
+**Bharat AI-SoC Challenge 2026–27 · PS 5 - Real-time industrial defect detection & quality-control assistant**
 
-## Results
+[![CI](https://github.com/HUNT-001/NirikShak/actions/workflows/ci.yml/badge.svg)](https://github.com/HUNT-001/NirikShak/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![ExecuTorch](https://img.shields.io/badge/ExecuTorch-1.6-ee4c2c)
+![Llama](https://img.shields.io/badge/Llama%203.2-1B%20on--device-6366f1)
+![Licence](https://img.shields.io/badge/licence-MIT-green)
 
-| | Nirikshak | Baselines on the same data and machine |
-|---|---|---|
-| **DeepPCB** (official split and metric) | **0.943 F1, 0.950 mAP** (class-aware), 34 ms/image, CPU only, 4.3 MB model | naive XOR: 0.013 F1 · aligned diff without classifier: 0.43 F1 (any class) · authors' supervised CNN on GPU: 0.982 F1 (quoted) |
-| **QC assistant** (35 golden line situations) | policy guard: 100% actions, 0% unsafe, 100% grounded checks | rule table: 85.7% actions, **14.3% unsafe**, 0% grounded |
-| **Training-free periodic mode** (synthetic) | 0 false rejects, 3 escapes out of 43 defects, ~210 ms/frame at 512 px | – |
+<img src="docs/media/dashboard.gif" width="820" alt="Operator dashboard filling up as nine DeepPCB boards are inspected">
 
-Full tables, settings and caveats: [docs/BENCHMARKS.md](docs/BENCHMARKS.md). Next steps: [docs/ROADMAP.md](docs/ROADMAP.md).
+**Vision in OpenCV + Llama 3.2 1B on ExecuTorch, on a OnePlus N6 (MediaTek Dimensity 6360). No cloud, no GPU.**
+
+[Report (PDF)](docs/Nirikshak_Report.pdf) · [Benchmarks](docs/BENCHMARKS.md) · [Roadmap](docs/ROADMAP.md)
+
+</div>
+
+---
+
+## At a glance
+
+| | Result |
+|---|---|
+| **DeepPCB** (official split, 500 boards, 3,140 defects) | **0.943 F1 · 0.950 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 |
+| **Vision on the phone** | **132 ms per board (6.6 boards/s)**, same decisions as the laptop |
+| **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |
+| **QC assistant safety** (35 golden line situations) | **0 unsafe actions** reached the operator (old rule table: 14.3%) |
+
+## Live on the phone
+
+<table>
+<tr>
+<td align="center"><img src="docs/media/phone_inspection.gif" width="420"><br><sub>Inspection run in Termux: 1 PASS, 8 REJECT, each defect typed</sub></td>
+<td align="center"><img src="docs/media/phone_dashboard.gif" width="230"><br><sub>Dashboard served by the phone</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/llama_on_phone.png" width="420"><br><sub>ExecuTorch runner stats, live: 241 tokens at 13.0 tok/s while screen-recording</sub></td>
+<td align="center"><img src="docs/media/phone_landscape.jpg" width="300"><br><sub>Landscape station display</sub></td>
+</tr>
+</table>
 
 ## How it works
 
-```
-camera ─► detect ──┬─ reference mode (golden image): ECC affine align → tolerant diff → topology + appearance features
-                   │                                  → random forest: open / short / mousebite / spur / copper / pin-hole / false alarm
-                   └─ auto mode (no golden image):   lattice FFT → compare each repeat with its 24 neighbours (periodic parts)
-                                                      or median-background residual (textures) → robust z-scores
-       ─► severity (IPC width-loss rule for bites and pin-holes) ─► gate: PASS · REJECT · ESCALATE (not sure → human)
-       ─► SQLite log + dashboard (http://<device>:8000)
-       ─► QC assistant, async, only for REJECT/ESCALATE, bursts coalesced into one call
-            facts computed in code: line trend, same-type and same-location repeats, matching procedure and policy
-            → packed into the exported context window by priority (token budget, truncation report)
-            → Llama 3.2 1B (ExecuTorch, XNNPACK 8da4w) answers JSON or calls tools: get_line_trend · get_similar_events · lookup_sop · get_product_info
-            → validate → guard (policy floor: critical never CONTINUE; ceiling: no STOP_LINE without repeat evidence)
-            → fallback: deterministic policy engine, labelled as such
-```
+<p align="center"><img src="docs/media/flow.svg" width="900" alt="System flow: vision pipeline in the capture loop, language pipeline in a background thread"></p>
 
-Vision and LLM are separate pipelines, as PS5 asks: vision runs in OpenCV on the CPU in the capture loop; Llama runs in ExecuTorch on the CPU in a worker thread.
+Two independent pipelines, as PS 5 asks:
 
-## PS5 requirements → code
+- **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. A gate calibrated with Wilson 95% bounds decides **PASS / REJECT / ESCALATE**.
+- **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. **Llama 3.2 1B** proposes an action, a root cause and an operator check. A validator rejects malformed or template-echo answers, and a **safety guard** clamps the action between a policy floor and ceiling. If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
+
+<p align="center"><img src="docs/media/pipeline.jpg" width="820" alt="Golden board, board under test, annotated result"></p>
+
+### PS 5 requirements → code
 
 | Requirement | Where |
 |---|---|
 | Detect surface defects, cracks, anomalies | `reference.py` (golden image), `localize.py` (lattice / texture) |
-| Classify type and severity | `reference.RefModel`, `classify.py` (ONNX), `gate.grade` |
+| Classify type and severity | `reference.RefModel`, `classify.py`, `gate.grade` |
 | Alert operators with actionable recommendations | `agent/assistant.py`, `server.py` dashboard |
 | Log inspection results | `store.py` (decision, regions, latency, advice) |
-| Real time at the edge, no cloud | all on device; LLM off the capture path |
-| **Llama + ExecuTorch on device** | `scripts/export_llama.sh`, `scripts/build_runner_android.sh`, `agent/runner.py` |
+| Real time at the edge, no cloud | everything on device; LLM off the capture path |
+| **Llama + ExecuTorch on device** | `scripts/export_llama.sh`, `.github/workflows/android-runner.yml`, `agent/runner.py` |
 
-## Quick start (no device, no dataset)
+## Stack, and why
+
+| Layer | Choice | Why |
+|---|---|---|
+| Vision | **OpenCV** (alignment, features, RTrees) | Fast on a phone CPU, no DL runtime, 4.3 MB model |
+| LLM runtime | **ExecuTorch 1.6**, XNNPACK + Arm **KleidiAI** | PyTorch's on-device runtime, with optimized int8×int4 kernels for Arm CPUs |
+| Model | **Llama 3.2 1B Instruct**, 8-bit dynamic activations / 4-bit weights (group 128), 4-bit embeddings | 766 MB, fits next to the vision pipeline in phone memory |
+| Build | **GitHub Actions** (Android NDK) | Runner and `.pte` built reproducibly, no local toolchain needed |
+| Device | **OnePlus N6**, Dimensity 6360 (2× A76 + 6× A55), Termux | A budget phone stands in for a low-cost line-side Arm box |
+| Operator UI | stdlib HTTP server + SQLite | Zero extra dependencies; any browser on the LAN |
+
+### Optimizations that mattered
+
+| Technique | Effect |
+|---|---|
+| 8da4w quantization + 4-bit embeddings | Model about 3× smaller than bf16 (766 MB) |
+| **2 threads, pinned to the big cores** | 17.7 tok/s vs 15.9 at 4 threads and 16.3 at 6; the little A55 cores slow every decode step |
+| Priority context packing, compact tool signatures | Policy and defect facts always fit the 1024-token window |
+| Async advisor + event coalescing | Vision never blocks; a burst of identical defects costs one Llama call |
+| Classical features + small forest instead of a CNN | 34 ms per DeepPCB image on a 2-core x86 CPU, 132 ms on the phone |
+
+## Insights carried over from Anvil (adaptive-llm-quantization)
+
+[Anvil](https://github.com/HUNT-001/adaptive-llm-quantization) is my earlier study of LLM quantization on a mid-range Arm phone (iQOO Z7s, Snapdragon 695, Qwen2.5-1.5B on llama.cpp). It is vendored here as `anvil/` (`nirikshak tune-llm`). Three of its findings shaped Nirikshak:
+
+<p align="center"><img src="docs/media/anvil_kleidiai.png" width="640" alt="Anvil: KleidiAI accelerates Q4_0 and Q8_0 but not Q4_K_M"></p>
+
+1. **Pick the format that has an Arm kernel, not the popular one.** In llama.cpp, KleidiAI accelerates `Q4_0`/`Q8_0` but not the widely shipped `Q4_K_M`, so the 8-bit model prefilled **2.3× faster** than the 4.5-bit one (67.4 vs 29.3 tok/s). For Nirikshak I chose ExecuTorch's 8da4w scheme on XNNPACK, with KleidiAI enabled in the runner build, rather than the format with the best reputation.
+2. **Mobile speed numbers drift, so label them.** Anvil measured a **−44% drift** in the *same* configuration within one 25-minute session. Here, headline claims rest on deterministic quantities (F1, mAP, model size, safety), and speed is reported as within-session comparisons. For example, the same Llama run decodes at 17.7 tok/s normally and 13.0 tok/s while the screen is being recorded.
+3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. The same agent drives `nirikshak tune-llm` (`make tune-mock` runs it offline).
+
+## Reproducibility: how every result here was produced
+
+Every number in this README comes from a command below. Full tables: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+| Result | Command | Where it ran |
+|---|---|---|
+| DeepPCB F1 / mAP | `make bench-deeppcb PCB=data/DeepPCB/PCBData` | 2-core x86 VM |
+| Phone vision latency, decisions | `nirikshak --config configs/phone.toml run --source ~/pairs --pairs` | OnePlus N6 |
+| Llama speed, memory | `llama_main ... --cpu_threads 2` | OnePlus N6 |
+| Assistant accuracy / safety | `nirikshak --config configs/phone.toml eval-advisor` | OnePlus N6 |
+| Periodic mode, synthetic | `nirikshak demo --n 60` | OnePlus N6 and x86 |
+
+### 1. Laptop: no device, no dataset
 
 ```bash
+git clone https://github.com/HUNT-001/NirikShak && cd NirikShak
 pip install -e .[dev]
-make test                          # 39 tests: detection, gate, agent loop with a stand-in runner, context budget, dashboard, benchmarks
-nirikshak demo --n 150 --serve 8000
+make test                                     # unit tests: detection, gate, agent loop, context budget, dashboard
+nirikshak demo --n 150 --serve 8000           # synthetic parts, dashboard at http://localhost:8000
 nirikshak eval-advisor --variants rules,policy
 ```
 
-## Reproduce the DeepPCB result
+### 2. DeepPCB benchmark
 
 ```bash
 git clone https://github.com/tangsanli5201/DeepPCB data/DeepPCB
-make bench-deeppcb                 # trains on trainval (~30 s), evaluates on test, writes docs/bench_deeppcb.json
+make bench-deeppcb PCB=data/DeepPCB/PCBData   # trains on trainval (~30 s), evaluates on the official test split
 ```
 
-A trained model is included (`models/deeppcb_ref.*`), so reference mode works without retraining.
+A trained model ships in `models/deeppcb_ref.*`, so reference mode works without retraining.
 
-## On the device (Android Termux or Raspberry Pi 5)
+### 3. Build the Llama model and Android runner (GitHub Actions)
+
+The model is gated, and cross-compiling ExecuTorch locally is slow, so both are built in CI:
+
+1. Accept the Llama 3.2 licence on Hugging Face (`meta-llama/Llama-3.2-1B-Instruct`) and create a read token.
+2. Add it to the repo as the Actions secret `HF_TOKEN`.
+3. **Actions → android-runner → Run workflow** (defaults: `group_size=128`, `max_seq=1024`).
+4. Download the two artifacts: `llama_main-arm64` (the runner) and `llama-model` (`.pte` + `tokenizer.model`).
+
+The workflow pins ExecuTorch `v1.6.0`, builds `llama_main` with the NDK, XNNPACK and KleidiAI, and exports with `scripts/export_llama.sh` (8da4w, group 128, 4-bit embeddings, 1024 context).
+
+### 4. Phone setup (Android + Termux)
 
 ```bash
-bash scripts/setup_device.sh
-nirikshak --config configs/default.toml run --source http://127.0.0.1:8080/shot.jpg --serve 8000   # phone + IP Webcam app
-nirikshak --config configs/default.toml run --source 0 --serve 8000                                   # Pi + USB camera
+pkg update && pkg install -y git
+git clone https://github.com/HUNT-001/NirikShak ~/NirikShak && cd ~/NirikShak
+bash scripts/setup_device.sh                  # x11-repo, opencv-python, numpy, dbus, editable install
+termux-setup-storage                          # access to Downloads for the CI artifacts
+mkdir -p ~/llama && cd ~/llama
+unzip ~/storage/downloads/llama_main-arm64.zip && unzip ~/storage/downloads/llama-model.zip
+chmod +x llama_main
 ```
 
-Golden-image mode: set `[product] template = "golden.png"` and `ref_model = "models/deeppcb_ref"` in the config.
+`configs/phone.toml` points the runner at `~/llama` (`mode = "local"`, 2 threads) and enables golden-image mode.
 
-## Llama 3.2 on ExecuTorch
+### 5. Run the demo on the phone
 
 ```bash
-export ET_ROOT=~/executorch LLAMA_DIR=~/Llama-3.2-1B-Instruct/original ANDROID_NDK=~/android-ndk
-bash scripts/export_llama.sh 64 4,32 1024 models/llm/llama3_2_1b.pte     # group size, embedding quant, context window
-bash scripts/build_runner_android.sh                                     # cross-compile and push llama_main
-# configs/default.toml: [runner] mode = "adb" (laptop drives the phone) or "local" (on the device)
-nirikshak --config configs/default.toml advise --event '{"decision":"REJECT","label":"open","severity":"critical"}'
-nirikshak --config configs/default.toml eval-advisor                     # all variants, on the device
-nirikshak --config configs/default.toml tune-llm --budget 12             # Anvil: pick the export config for this device
+# nine DeepPCB pairs: one clean board + eight defective
+git clone --depth 1 https://github.com/tangsanli5201/DeepPCB ~/DeepPCB
+mkdir -p ~/pairs && cd ~/DeepPCB/PCBData/group20085/20085
+for i in $(seq 20085291 20085298); do cp ${i}_test.jpg ${i}_temp.jpg ~/pairs/; done
+cp 20085291_temp.jpg ~/pairs/0clean_test.jpg && cp 20085291_temp.jpg ~/pairs/0clean_temp.jpg
+
+# Llama on the phone CPU
+~/llama/llama_main --model_path ~/llama/llama3_2_1b.pte --tokenizer_path ~/llama/tokenizer.model \
+  --cpu_threads 2 --seq_len 256 --prompt "A PCB has a short circuit defect. What should the operator check?"
+
+# inspection + Llama advisor + dashboard (open http://127.0.0.1:8000 in the phone browser)
+cd ~/NirikShak && export PYTHONUNBUFFERED=1
+nirikshak --config configs/phone.toml run --source ~/pairs --pairs --serve 8000 --hold
 ```
 
-The context window is managed explicitly: the prompt is packed against `seq_len − max_new_tokens − tool-round reserve`, with exact Llama 3 token counts when `tiktoken` is installed (conservative estimate otherwise). Every answer reports what was kept, cut and dropped.
+For a live camera, use the IP Webcam app: `--source http://127.0.0.1:8080/shot.jpg`.
 
-## Layout
+### 6. Assistant evaluation on the phone
+
+```bash
+nirikshak --config configs/phone.toml eval-advisor --report ~/advisor_eval_phone.json   # ~35 cases × 5 variants; runs for hours
+```
+
+Final accuracy is reported after the guard, separately from the model's own accuracy before the guard (see [BENCHMARKS §2](docs/BENCHMARKS.md)).
+
+## Repository layout
 
 ```
 nirikshak/
-  reference.py  localize.py  lattice.py  gate.py  classify.py      vision + decision
-  pipeline.py  store.py  server.py  source.py  cli.py              runtime
-  agent/  assistant.py  context.py  tools.py  knowledge.py  runner.py  evaluate.py  kb/*.md
-  bench.py  llm_tune.py  synth.py                                  benchmarks, Anvil, synthetic data
-anvil/          quantization-search agent (from adaptive-llm-quantization)
-scripts/        export_llama.sh  build_runner_android.sh  setup_device.sh  train_classifier.py  make_golden.py
-data/           golden_advice.jsonl          configs/  default.toml          docs/  BENCHMARKS.md  ROADMAP.md
+  reference.py localize.py lattice.py gate.py classify.py     vision + decision
+  pipeline.py store.py server.py source.py cli.py             runtime + dashboard
+  agent/  assistant.py context.py tools.py knowledge.py runner.py evaluate.py kb/*.md
+  bench.py llm_tune.py synth.py                               benchmarks, Anvil hook, synthetic data
+anvil/                quantization-search agent (from adaptive-llm-quantization)
+scripts/              export_llama.sh build_runner_android.sh setup_device.sh train_classifier.py make_golden.py
+configs/              default.toml (laptop) · phone.toml (Termux)
+.github/workflows/    ci.yml · android-runner.yml (runner + model export)
+docs/                 Nirikshak_Report.pdf BENCHMARKS.md ROADMAP.md media/
 ```
 
-Builds on my earlier work: [DriftSense](https://github.com/HUNT-001/DriftSense) (lattice localisation, calibrated confidence) and [adaptive-llm-quantization](https://github.com/HUNT-001/adaptive-llm-quantization) (Anvil). DeepPCB dataset: Tang et al., [github.com/tangsanli5201/DeepPCB](https://github.com/tangsanli5201/DeepPCB).
+## Credits
+
+**Team Nirikshak:** Tanush Pavan Vakkalagadda, Amrita Vishwa Vidyapeetham, Coimbatore Campus · Mentor: Sivraj.P, Department of EEE.
+
+Builds on my earlier projects [DriftSense](https://github.com/HUNT-001/DriftSense) (lattice localisation, calibrated confidence) and [adaptive-llm-quantization](https://github.com/HUNT-001/adaptive-llm-quantization) (Anvil). DeepPCB dataset: Tang et al., [tangsanli5201/DeepPCB](https://github.com/tangsanli5201/DeepPCB). Llama 3.2 is used under the Llama 3.2 Community License.
 
 MIT licence.

@@ -145,10 +145,12 @@ def extract_json(text: str) -> dict | None:
 def validate(d: dict, kb: KnowledgeBase, label: str) -> dict:
     out = {"action": d["action"]}
     u = str(d.get("urgency", "")).lower()
-    out["urgency"] = u if u in URGENCY else ("high" if d["action"] in ("STOP_LINE", "SCRAP") else "medium")
+    severe = d["action"] in ("STOP_LINE", "SCRAP")
+    out["urgency"] = "high" if severe else (u if u in URGENCY else "medium")
     for k, fill in (("root_cause", sop_cause), ("operator_check", sop_check)):
         v = " ".join(str(d.get(k, "")).split())
-        out[k] = v[:200] if len(v) >= 4 else fill(kb, label)
+        echoed = "<=" in v or "|" in v or re.search(r"\bwords\b", v, re.I)  # model copied the format template
+        out[k] = v[:200] if len(v) >= 4 and not echoed else fill(kb, label)
     return out
 
 

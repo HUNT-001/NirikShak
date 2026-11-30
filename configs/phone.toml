@@ -1,0 +1,48 @@
+# Nirikshak on Android (Termux): golden-image mode + Llama 3.2 1B via the local ExecuTorch runner in ~/llama.
+calibration = "calibration.json"   # auto mode thresholds (nirikshak calibrate)
+classifier_onnx = ""               # auto mode defect-type classifier (scripts/train_classifier.py)
+db = "inspections.db"
+trend_window = 50
+lattice_refresh = 30
+advisor_variant = "llm_agent"      # rules | policy | llm_bare | llm_context | llm_agent
+max_tool_rounds = 1
+
+[product]                          # set template + ref_model for golden-image (reference) mode
+name = "demo-board"
+template = ""                      # e.g. "products/board_a/golden.png"
+ref_model = "models/deeppcb_ref"                     # e.g. "models/deeppcb_ref"
+reject_conf = 0.5
+escalate_conf = 0.3
+customer_class = "IPC class 2"
+station = "AOI-1"
+
+[localize]
+work_px = 512
+lattice_min_conf = 0.35
+z_thr = 6.0
+min_area_px = 12
+
+[reference]
+tol = 3
+min_px = 4
+merge = 7
+win = 16
+copper_dark = true
+patch = 8
+
+[severity]
+critical_labels = ["crack", "scratch", "missing_pad", "short", "open"]
+critical_area_frac = 0.02
+major_area_frac = 0.004
+major_peak_z = 25.0
+max_width_loss = 0.2
+
+[runner]                           # Llama 3.2 1B Instruct via ExecuTorch llama_main
+mode = "local"                       # off | local (on device) | adb (laptop drives the phone)
+binary = "/data/data/com.termux/files/home/llama/llama_main"
+model = "/data/data/com.termux/files/home/llama/llama3_2_1b.pte"
+tokenizer = "/data/data/com.termux/files/home/llama/tokenizer.model"
+workdir = "/data/data/com.termux/files/home/llama"
+seq_len = 1024                     # must match the export's --max_seq_length
+max_new_tokens = 160
+threads = 2   # Dimensity 6360: 2 big A76 cores; the 6 little A55s slow decode
