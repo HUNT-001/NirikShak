@@ -6,6 +6,7 @@
   nirikshak tune-llm [--mock] [--budget 12]
   nirikshak advise --event '{...}'        one advisory call (tests the Llama runner)
   nirikshak eval-advisor [--variants rules,policy,llm_bare,llm_context,llm_agent]
+  nirikshak validate --root PCBData       per-class, unseen-board and bad-input report
   nirikshak bench deeppcb --root PCBData [--train]  |  bench mvtec --category DIR
 """
 from __future__ import annotations
@@ -42,9 +43,7 @@ def _pairs(insp: Inspector, folder: str, limit: int | None):
     for t in sorted(Path(folder).rglob("*_test.*")):
         tmp = t.with_name(t.name.replace("_test", "_temp"))
         img, gold = cv2.imread(str(t), cv2.IMREAD_COLOR), cv2.imread(str(tmp), cv2.IMREAD_GRAYSCALE)
-        if img is None or gold is None:
-            continue
-        insp.template = gold
+        insp.template = gold  # an unreadable image or missing golden is escalated by the inspector, not skipped
         yield t.name, img
         n += 1
         if limit is not None and n >= limit:
@@ -64,7 +63,8 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         save.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     lat: list[float] = []
-    t0 = time.perf_counter()
+    loop: list[float] = []
+    t0 = t_prev = time.perf_counter()
     for name, img in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)):
         res = insp.inspect(img, name)
         counts[res.decision] = counts.get(res.decision, 0) + 1
@@ -78,13 +78,22 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         if not a.quiet:
             top = res.regions[0] if res.regions else None
             print(f"{name:40s} {res.decision:8s} score={res.score:6.1f} p={res.p_defect:.2f} "
-                  f"{(top.label + '/' + top.severity) if top else '':24s} {res.timings_ms['total']:.0f}ms")
+                  f"{(top.label + '/' + top.severity) if top else res.reason:24s} {res.timings_ms['total']:.0f}ms")
+        now = time.perf_counter()
+        loop.append(round((now - t_prev) * 1e3, 1))
+        t_prev = now
+    wall = time.perf_counter() - t0  # before waiting for the background advisor
     insp.close()
     lat.sort()
+    loop.sort()
+
+    def pct(v: list[float], q: float) -> float | None:
+        return v[int(q * (len(v) - 1))] if v else None
+
     summary = {"frames": len(lat), "decisions": counts,
-               "latency_ms_p50": lat[len(lat) // 2] if lat else None,
-               "latency_ms_p95": lat[int(0.95 * (len(lat) - 1))] if lat else None,
-               "fps": round(len(lat) / (time.perf_counter() - t0), 2) if lat else None}
+               "latency_ms_p50": pct(lat, 0.5), "latency_ms_p95": pct(lat, 0.95),   # inspection only
+               "loop_ms_p50": pct(loop, 0.5), "loop_ms_p95": pct(loop, 0.95),       # + read, log, draw, dashboard
+               "fps": round(len(lat) / wall, 2) if lat else None}
     print(json.dumps(summary))
     if a.serve and a.hold:
         print("serving; Ctrl+C to stop")
@@ -167,6 +176,17 @@ def cmd_bench(a: argparse.Namespace, cfg: Config) -> None:
     print(bench.to_markdown(r))
 
 
+def cmd_validate(a: argparse.Namespace, cfg: Config) -> None:
+    from . import validate
+    r = validate.run(a.root, a.model, cfg, limit=a.limit)
+    if a.report:
+        Path(a.report).write_text(json.dumps(r, indent=2))
+    md = validate.to_markdown(r)
+    if a.markdown:
+        Path(a.markdown).write_text(md + "\n", encoding="utf-8")
+    print(md)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="nirikshak")
     ap.add_argument("--config", default=None, help="TOML config (see configs/default.toml)")
@@ -221,10 +241,17 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--limit", type=int)
     b.add_argument("--report")
 
+    w = sub.add_parser("validate")
+    w.add_argument("--root", required=True, help="DeepPCB/PCBData")
+    w.add_argument("--model", default="models/deeppcb_ref")
+    w.add_argument("--limit", type=int, help="first N images per split (smoke test)")
+    w.add_argument("--report")
+    w.add_argument("--markdown")
+
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
     {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise,
-     "eval-advisor": cmd_eval_advisor, "bench": cmd_bench}[a.cmd](a, cfg)
+     "eval-advisor": cmd_eval_advisor, "bench": cmd_bench, "validate": cmd_validate}[a.cmd](a, cfg)
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ from .gate import ESCALATE, PASS, REJECT, Calibration, SeverityConfig, grade
 from .localize import LocalizeConfig, Region, localize
 from .reference import RefConfig, RefModel, inspect_pair
 from .store import Store
+from .validity import ValidityConfig
 
 COLORS = {PASS: (60, 180, 60), REJECT: (40, 40, 220), ESCALATE: (0, 170, 255)}
 
@@ -36,7 +37,7 @@ class ProductConfig:
     ref_model: str = ""           # e.g. models/deeppcb_ref
     reject_conf: float = 0.5      # reference mode: P(defect) to reject
     escalate_conf: float = 0.3    # reference mode: P(defect) to ask a human
-    customer_class: str = "IPC class 2"
+    customer_class: str = "not set"
     station: str = "AOI-1"
 
 
@@ -45,6 +46,7 @@ class Config:
     localize: LocalizeConfig = field(default_factory=LocalizeConfig)
     reference: RefConfig = field(default_factory=RefConfig)
     severity: SeverityConfig = field(default_factory=SeverityConfig)
+    validity: ValidityConfig = field(default_factory=ValidityConfig)
     runner: RunnerConfig = field(default_factory=RunnerConfig)
     product: ProductConfig = field(default_factory=ProductConfig)
     advisor_variant: str = "llm_agent"
@@ -62,7 +64,7 @@ class Config:
         if not path:
             return c
         d = tomllib.loads(Path(path).read_text())
-        for sect in ("localize", "reference", "severity", "runner", "product"):
+        for sect in ("localize", "reference", "severity", "validity", "runner", "product"):
             obj = getattr(c, sect)
             for k, v in d.pop(sect, {}).items():
                 if not hasattr(obj, k):
@@ -85,6 +87,7 @@ class Result:
     regions: list[Region]
     timings_ms: dict
     row_id: int = 0
+    reason: str = ""               # why the image was not judged (mode "invalid")
 
 
 class Inspector:
@@ -107,9 +110,12 @@ class Inspector:
             self.advisor = Advisor(asst)
             self.advisor.start(self.store.set_advice)
 
-    def _reference(self, img: np.ndarray) -> tuple[str, float, float, list[Region]]:
+    def _reference(self, img: np.ndarray) -> tuple[str, float, float, list[Region], dict]:
         p = self.cfg.product
-        cands, _ = inspect_pair(img, self.template, self.ref_model, self.cfg.reference, min_conf=p.escalate_conf)
+        cands, info = inspect_pair(img, self.template, self.ref_model, self.cfg.reference, min_conf=p.escalate_conf,
+                                   validity=self.cfg.validity)
+        if info["invalid"]:
+            return ESCALATE, 0.0, 0.0, [], info
         H, W = img.shape[:2]
         regions = []
         for c in sorted(cands, key=lambda c: -c.conf):
@@ -120,14 +126,21 @@ class Inspector:
             regions.append(r)
         top = regions[0].label_prob if regions else 0.0
         decision = REJECT if top >= p.reject_conf else ESCALATE if top >= p.escalate_conf else PASS
-        return decision, top, top, regions
+        return decision, top, top, regions, info
 
     def inspect(self, img: np.ndarray, frame: str = "") -> Result:
         t0 = time.perf_counter()
-        if self.template is not None:
-            decision, score, p, regions = self._reference(img)
-            mode = "reference"
-            t1 = t2 = time.perf_counter()
+        stages, why = {}, ""
+        if img is None or not img.size:
+            why = "image could not be read"
+        elif self.template is None and self.ref_model is not None:
+            why = "no golden image for this board"
+        if why:
+            decision, score, p, regions, mode = ESCALATE, 0.0, 0.0, [], "invalid"
+        elif self.template is not None:
+            decision, score, p, regions, info = self._reference(img)
+            why, stages = info["invalid"] or "", info.get("ms", {})
+            mode = "invalid" if why else "reference"
         else:
             reuse = self._lat if (self._n % max(1, self.cfg.lattice_refresh)) else None
             loc = localize(img, self.cfg.localize, reuse)
@@ -136,15 +149,18 @@ class Inspector:
             decision, score, p, mode = self.calib.decide(loc.score), loc.score, self.calib.p_defect(loc.score), loc.mode
             regions = loc.regions if decision != PASS else []
             self.clf(img, regions)
-            t2 = time.perf_counter()
+            stages = {"detect": (t1 - t0) * 1e3, "classify": (time.perf_counter() - t1) * 1e3}
         for r in regions:
             r.severity = grade(r, self.cfg.severity)
-        timings = {"detect": round((t1 - t0) * 1e3, 1), "classify": round((t2 - t1) * 1e3, 1),
-                   "total": round((time.perf_counter() - t0) * 1e3, 1)}
-        res = Result(frame, decision, score, p, mode, regions, timings)
+        timings = {**{k: round(v, 1) for k, v in stages.items()}, "total": round((time.perf_counter() - t0) * 1e3, 1)}
+        res = Result(frame, decision, score, p, mode, regions, timings, reason=why)
         res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),
                                     mode=mode, regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
-        if self.advisor and decision != PASS:
+        if why:  # nothing was inspected: a fixed instruction, no language model
+            self.store.set_advice(res.row_id, {"action": "RECHECK", "urgency": "medium", "source": "policy",
+                                               "root_cause": f"Not inspected: {why}.",
+                                               "operator_check": "Check the board, its position, focus and light, then retake."})
+        elif self.advisor and decision != PASS:
             top = regions[0] if regions else Region((0, 0, 0, 0), 0.0, score, score, 1.0)
             self.advisor.submit(res.row_id, {"decision": decision, "label": top.label, "severity": top.severity,
                                              "p_defect": round(p, 3), "area_frac": round(top.area_frac, 5),
@@ -156,7 +172,9 @@ class Inspector:
             self.advisor.drain()
 
 
-def annotate(img: np.ndarray, res: Result) -> np.ndarray:
+def annotate(img: np.ndarray | None, res: Result) -> np.ndarray:
+    if img is None:
+        img = np.zeros((480, 640, 3), np.uint8)
     out = img.copy() if img.ndim == 3 else cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
     col = COLORS[res.decision]
     for r in res.regions[:20]:
@@ -164,6 +182,7 @@ def annotate(img: np.ndarray, res: Result) -> np.ndarray:
         cv2.rectangle(out, (x, y), (x + w, y + h), col, 2)
         cv2.putText(out, f"{r.label} {r.severity}", (x, max(12, y - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, col, 1)
     cv2.rectangle(out, (0, 0), (out.shape[1], 26), (20, 20, 20), -1)
-    cv2.putText(out, f"{res.decision}  p={res.p_defect:.2f}  {res.mode}  {res.timings_ms['total']:.0f}ms",
+    cv2.putText(out, f"{res.decision}  {res.reason}" if res.reason else
+                f"{res.decision}  p={res.p_defect:.2f}  {res.mode}  {res.timings_ms['total']:.0f}ms",
                 (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, col, 1)
     return out

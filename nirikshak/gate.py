@@ -112,7 +112,7 @@ class SeverityConfig:
     critical_area_frac: float = 0.02
     major_area_frac: float = 0.004
     major_peak_z: float = 25.0
-    max_width_loss: float = 0.2      # IPC class 2: >20% conductor width loss is a major defect
+    max_width_loss: float = 0.2      # placeholder customer limit, not an IPC value
 
 
 def grade(r: Region, cfg: SeverityConfig) -> str:

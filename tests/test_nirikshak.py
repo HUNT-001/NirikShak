@@ -230,3 +230,44 @@ def test_lattice_reuse_survives_part_rotation(tmp_path):
     rng = np.random.default_rng(11)
     decisions = [insp.inspect(make_part(rng, angle=a), str(a)).decision for a in (0, 5, -4, 6, 0.3, -6)]
     assert REJECT not in decisions  # a stale lattice from the previous angle would flag clean parts
+
+
+@pytest.fixture
+def ref_inspector(tmp_path):
+    cfg = Config(db=str(tmp_path / "i.db"))
+    cfg.product.ref_model = "models/deeppcb_ref"
+    return Inspector(cfg, advise=False)
+
+
+@pytest.mark.parametrize("name,bad", [
+    ("unreadable", lambda t: None),
+    ("black", lambda t: np.zeros_like(t)),
+    ("dark", lambda t: (t * 0.08).astype(np.uint8)),
+    ("blurred", lambda t: cv2.GaussianBlur(t, (0, 0), 6)),
+    ("noisy", lambda t: np.clip(t + np.random.default_rng(0).normal(0, 60, t.shape), 0, 255).astype(np.uint8)),
+    ("wrong size", lambda t: t[:-20]),
+    ("wrong board", lambda t: cv2.rotate(cv2.resize(t, (t.shape[1], t.shape[0])), cv2.ROTATE_90_CLOCKWISE)),
+])
+def test_unusable_image_is_escalated_not_judged(ref_inspector, name, bad):
+    test, ref = _pcb_pair("none")
+    ref_inspector.template = ref
+    r = ref_inspector.inspect(bad(test), name)
+    row = ref_inspector.store.recent(1)[0]
+    assert (r.decision, r.mode, r.regions) == ("ESCALATE", "invalid", []) and r.reason
+    assert row["advice"]["action"] == "RECHECK" and r.reason in row["advice"]["root_cause"]
+    assert ref_inspector.store.trend()["parts"] == 0  # a bad photo is not a defect
+
+
+def test_missing_golden_is_escalated(ref_inspector):
+    r = ref_inspector.inspect(_pcb_pair("none")[0])
+    assert r.decision == "ESCALATE" and "golden" in r.reason
+
+
+def test_uncertain_defect_reaches_escalate(ref_inspector):
+    """Confidence between escalate_conf and reject_conf must ask a human (it used to be dropped as background)."""
+    test, ref = _pcb_pair("open")
+    ref_inspector.template = ref
+    top = ref_inspector.inspect(test).score
+    assert top > 0
+    ref_inspector.cfg.product.reject_conf, ref_inspector.cfg.product.escalate_conf = top + 0.01, top - 0.01
+    assert ref_inspector.inspect(test).decision == "ESCALATE"

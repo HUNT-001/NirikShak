@@ -16,7 +16,7 @@
 
 **Vision in OpenCV + Llama 3.2 1B on ExecuTorch, on a OnePlus N6 (MediaTek Dimensity 6360). No cloud, no GPU.**
 
-[Report (PDF)](docs/Nirikshak_Report.pdf) · [Benchmarks](docs/BENCHMARKS.md) · [Roadmap](docs/ROADMAP.md)
+[Report (PDF)](docs/Nirikshak_Report.pdf) · [Validation](docs/VALIDATION.md) · [Benchmarks](docs/BENCHMARKS.md) · [Roadmap](docs/ROADMAP.md)
 
 </div>
 
@@ -26,8 +26,10 @@
 
 | | Result |
 |---|---|
-| **DeepPCB** (official split, 500 boards, 3,140 defects) | **0.943 F1 · 0.950 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 |
-| **Vision on the phone** | **132 ms per board (6.6 boards/s)**, same decisions as the laptop |
+| **DeepPCB** (official split, 500 images, 3,140 defects) | **0.942 F1 · 0.950 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 F1 (quoted, not re-run) |
+| **Board groups never seen in training** (332 of those images) | **0.940 F1 · 0.949 mAP** |
+| **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |
+| **Vision on the phone** | **132 ms** median inspection time; **6.6 boards/s** (152 ms per board) for the whole loop including reading and logging. 9 boards, same decisions as the laptop, measured before the photo check was added |
 | **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |
 | **QC assistant safety** (35 golden line situations) | **0 unsafe actions** reached the operator (old rule table: 14.3%) |
 
@@ -50,7 +52,7 @@
 
 Two independent pipelines, as PS 5 asks:
 
-- **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. A gate calibrated with Wilson 95% bounds decides **PASS / REJECT / ESCALATE**.
+- **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. The most confident region decides **PASS / REJECT / ESCALATE**. Before any of this, a validity check sends unusable photos and wrong boards to a human instead of judging them.
 - **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. **Llama 3.2 1B** proposes an action, a root cause and an operator check. A validator rejects malformed or template-echo answers, and a **safety guard** clamps the action between a policy floor and ceiling. If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
 
 <p align="center"><img src="docs/media/pipeline.jpg" width="820" alt="Golden board, board under test, annotated result"></p>
@@ -103,7 +105,8 @@ Every number in this README comes from a command below. Full tables: [docs/BENCH
 
 | Result | Command | Where it ran |
 |---|---|---|
-| DeepPCB F1 / mAP | `make bench-deeppcb PCB=data/DeepPCB/PCBData` | 2-core x86 VM |
+| Per-class, unseen-board and bad-photo results | `make validate PCB=data/DeepPCB/PCBData` | 2-core x86 VM, ~10 min |
+| DeepPCB F1 / mAP against baselines | `make bench-deeppcb PCB=data/DeepPCB/PCBData` | 2-core x86 VM |
 | Phone vision latency, decisions | `nirikshak --config configs/phone.toml run --source ~/pairs --pairs` | OnePlus N6 |
 | Llama speed, memory | `llama_main ... --cpu_threads 2` | OnePlus N6 |
 | Assistant accuracy / safety | `nirikshak --config configs/phone.toml eval-advisor` | OnePlus N6 |
@@ -171,7 +174,7 @@ cd ~/NirikShak && export PYTHONUNBUFFERED=1
 nirikshak --config configs/phone.toml run --source ~/pairs --pairs --serve 8000 --hold
 ```
 
-For a live camera, use the IP Webcam app: `--source http://127.0.0.1:8080/shot.jpg`.
+For a live camera, use the IP Webcam app: `--source http://127.0.0.1:8080/shot.jpg`, and set `[product] template` to a golden photo of the board. Without one, every frame is escalated.
 
 ### 6. Assistant evaluation on the phone
 
@@ -188,12 +191,13 @@ nirikshak/
   reference.py localize.py lattice.py gate.py classify.py     vision + decision
   pipeline.py store.py server.py source.py cli.py             runtime + dashboard
   agent/  assistant.py context.py tools.py knowledge.py runner.py evaluate.py kb/*.md
+  validity.py validate.py                                     photo check, validation report
   bench.py llm_tune.py synth.py                               benchmarks, Anvil hook, synthetic data
 anvil/                quantization-search agent (from adaptive-llm-quantization)
 scripts/              export_llama.sh build_runner_android.sh setup_device.sh train_classifier.py make_golden.py
 configs/              default.toml (laptop) · phone.toml (Termux)
 .github/workflows/    ci.yml · android-runner.yml (runner + model export)
-docs/                 Nirikshak_Report.pdf BENCHMARKS.md ROADMAP.md media/
+docs/                 Nirikshak_Report.pdf VALIDATION.md BENCHMARKS.md ROADMAP.md PHASE2_PLAN.md media/
 ```
 
 ## Credits

@@ -19,11 +19,14 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+from .validity import ValidityConfig, check_alignment, check_image
 
 CLASSES = ("background", "open", "short", "mousebite", "spur", "copper", "pin-hole")
 N_FEAT = 26
@@ -55,7 +58,11 @@ def _gray(img: np.ndarray) -> np.ndarray:
 
 
 def align(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray, float]:
-    """Return `ref` warped into `test` coordinates and the ECC correlation (-1 if ECC failed)."""
+    return align_warp(test, ref, cfg)[:2]
+
+
+def align_warp(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray, float, np.ndarray]:
+    """`ref` warped into `test` coordinates, the ECC correlation (-1 if ECC failed), and the 2x3 test -> ref warp."""
     t, r = _gray(test).astype(np.float32), _gray(ref).astype(np.float32)
     (dx, dy), _ = cv2.phaseCorrelate(r, t)
     if abs(dx) > 0.1 * t.shape[1] or abs(dy) > 0.1 * t.shape[0]:
@@ -76,7 +83,7 @@ def align(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray
             best_W[:, 2] /= s
     warped = cv2.warpAffine(_gray(ref), best_W, (t.shape[1], t.shape[0]),
                             flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
-    return warped, float(best_cc)
+    return warped, float(best_cc), best_W
 
 
 def _copper(gray: np.ndarray, dark: bool) -> np.ndarray:
@@ -235,7 +242,7 @@ class RefModel:
         for c, row in zip(cands, v, strict=False):
             p0 = float(row[bg]) if bg is not None else 0.0
             fg = [(row[k], ids[k]) for k in range(len(ids)) if ids[k] != 0]
-            c.label = CLASSES[max(fg)[1]] if fg and p0 < 0.5 else "background"
+            c.label = CLASSES[max(fg)[1]] if fg else "background"  # best defect type; `conf` decides if it counts
             c.conf = 1.0 - p0
             c.out_box = self.expand(c.box)
 
@@ -253,14 +260,27 @@ class RefModel:
 
 
 def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg: RefConfig | None = None,
-                 min_conf: float = 0.5) -> tuple[list[Candidate], dict]:
+                 min_conf: float = 0.5, validity: ValidityConfig | None = None) -> tuple[list[Candidate], dict]:
+    """Candidates with conf >= min_conf, plus info. info["invalid"] is a reason when the image was not judged."""
     cfg = cfg or RefConfig()
-    warped, cc = align(test, ref, cfg)
+    t0 = time.perf_counter()
+    test, ref = _gray(test), _gray(ref)
+    gate = validity if validity is not None and validity.enabled else None
+    if gate and (why := check_image(test, ref, gate)):
+        return [], {"ecc_cc": -1.0, "n_candidates": 0, "invalid": why}
+    warped, cc, W = align_warp(test, ref, cfg)
+    if gate and (why := check_alignment(test, warped, _copper(test, cfg.copper_dark), _copper(warped, cfg.copper_dark),
+                                        cc, W, gate)):
+        return [], {"ecc_cc": cc, "n_candidates": 0, "invalid": why}
+    t1 = time.perf_counter()
     cs = candidates(test, warped, cfg)
+    t2 = time.perf_counter()
     if model is not None:
         model.predict(cs)
         cs = [c for c in cs if c.label != "background" and c.conf >= min_conf]
     else:
         for c in cs:
             c.out_box = RefModel().expand(c.box)
-    return cs, {"ecc_cc": cc, "n_candidates": len(cs)}
+    return cs, {"ecc_cc": cc, "n_candidates": len(cs), "invalid": None,
+                "ms": {"align": (t1 - t0) * 1e3, "compare": (t2 - t1) * 1e3,
+                       "classify": (time.perf_counter() - t2) * 1e3}}

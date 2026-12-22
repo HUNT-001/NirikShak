@@ -54,9 +54,10 @@ class Store:
         return out
 
     def trend(self, window: int = 50) -> dict:
-        """Defect statistics over the last `window` parts vs the window before."""
+        """Defect statistics over the last `window` inspected parts vs the window before (unusable images excluded)."""
         with self._lock:
-            rows = self.db.execute("SELECT decision, top_label FROM inspections ORDER BY id DESC LIMIT ?",
+            rows = self.db.execute("SELECT decision, top_label FROM inspections "
+                                   "WHERE COALESCE(mode, '') != 'invalid' ORDER BY id DESC LIMIT ?",
                                    (2 * window,)).fetchall()
         cur, prev = rows[:window], rows[window:]
         rate = lambda rs: (sum(r["decision"] != "PASS" for r in rs) / len(rs)) if rs else 0.0  # noqa: E731

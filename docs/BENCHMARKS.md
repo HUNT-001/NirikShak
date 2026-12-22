@@ -21,6 +21,8 @@ Reproduce: `make bench-deeppcb PCB=path/to/DeepPCB/PCBData`.
 - **template_free_auto**: lattice/texture mode with no golden image; DeepPCB boards are not periodic, so this is the expected weak case.
 - The italic row is the dataset authors' own supervised CNN on a GPU, quoted from their README; it is not re-run here.
 
+Per-type results, board groups never seen in training, and bad-photo tests are in [VALIDATION.md](VALIDATION.md). F1 there is 0.9422, not the 0.9428 above. About half of that gap comes from now counting regions at exactly the 0.5 threshold; the rest is not traced (the two runs used different machines).
+
 ## 2. QC assistant on 35 golden line situations
 
 `data/golden_advice.jsonl` (built by `scripts/make_golden.py`): each case has line history (trend, earlier defects and their locations) and the action required by the plant policy in `nirikshak/agent/kb/`.
@@ -58,6 +60,8 @@ Measured on the phone itself, CPU only, no cloud.
 | Resident memory (RSS) | 927 MiB |
 
 Prefill speed on realistic (~600-token) prompts, thermal behaviour and the advisor accuracy on the phone are measured separately (sections 2 and 5, filled in as they complete).
+
+**Vision pipeline (golden-image mode, 9 DeepPCB pairs):** p50 132 ms per board, 6.6 boards/s. These measure different things. 132 ms is the median of the inspection step alone (align, compare, classify, log one row). 6.6 boards/s is boards divided by wall-clock time (152 ms per board), which also includes reading both images. `nirikshak run` now prints both, as `latency_ms_*` and `loop_ms_*`. Nine boards is a smoke test, and the photo check (about 3 ms on the laptop) was added later, so this row is due for a longer re-run on the phone.
 
 **Vision pipeline (training-free periodic mode, `nirikshak demo --n 60`, 512 px working size):** p50 653 ms / p95 749 ms per frame (1.5 fps), 0 false rejects on 42 good frames, 2 of 18 defective frames missed. About 3x slower than the 2-core x86 VM (214 ms).
 

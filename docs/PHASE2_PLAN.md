@@ -1,0 +1,168 @@
+# Nirikshak: Phase 2 (PoC) plan
+
+Submission **5 Feb 2027** · finals with live virtual demo and jury Q&A **15–16 Feb 2027** · one winner per problem statement.
+Written 18 Dec 2026. Solo team, so the plan assumes about 20–25 hours a week alongside classes.
+
+## 1. Where we stand
+
+**What already works:** vision + Llama + ExecuTorch running on an Arm phone, offline, with a deterministic safety guard. DeepPCB 0.943 F1. Reproducible scripts and CI.
+
+**What the Phase 1 review got right:**
+- There is no independent validation beyond DeepPCB.
+- The 132 ms and 6.6 boards/s figures are reported without saying what each one measures.
+- The template-free mode is weak.
+- Llama's own action quality is weak, and each recommendation takes 18–39 s.
+- The confidence numbers come from 35–42 cases, which is too few.
+- Severity thresholds are presented as if they were IPC values.
+
+**Where this plan departs from the review:**
+
+| Review says | Decision | Why |
+|---|---|---|
+| Re-run the authors' GPU CNN as a baseline | **Partly.** Don't reproduce their CNN; train **YOLOv8n on the same DeepPCB split** and run it on the same phone with ExecuTorch/XNNPACK. Timebox: 1 day. | This answers "why not YOLO?" with accuracy, latency and size measured side by side on our own Arm device, which is worth more than a GPU number. |
+| Independent real PCB images | **Yes:** HRIPCB (PKU-Market-PCB) plus our own boards | HRIPCB ships its 10 **template boards** (`PCB_USED`) and a `rotation` folder, so golden-reference mode can be tested on it as is. It has 693 real colour photos and 5 of DeepPCB's 6 classes. Its defects were added digitally, so we must say so. Our own boards fill that gap. |
+| MVTec / NEU / Kolektor | **Skip** | They test capabilities we are not claiming. |
+| 200–500 advisory scenarios | **Yes, 200**, generated from templates, with 40 reviewed by the mentor | Achievable, and 0 failures in 200 gives an upper bound of about 1.9%. |
+| Defect acceptance matrix tied to IPC | **Yes, but** label thresholds as *customer-spec placeholders* unless checked against an actual copy of IPC-A-600/6012 | Those standards are paywalled. Ask the mentor or the college library. Never claim compliance. |
+| Doesn't mention it | **Make it an installable application** (Termux:Widget one-tap start + dashboard installable as a PWA), and ask the organisers whether that counts | PS5 lists "application" as a deliverable, and at least one competitor ships an APK. A native Android rewrite costs too much. |
+| Doesn't mention it | **A KleidiAI on/off runner ablation**, built in CI and measured on the phone | This is the cheapest direct proof of Arm-specific optimisation. |
+
+**Competitors in PS5** (public repos, Dec 2026):
+- **QC-Assist** (SVNIT): PCB inspection on a phone, Pi 5 + Hailo next; has shift report, Q&A and teach-a-board.
+- **BhAi_SoC** (IITM): DsPCBSD+ dataset, YOLO; device/energy table across five hardware tiers; IPC-A-610 prompts.
+- **Metal Inspection Assistant**: native Android APK with ExecuTorch in-app; NEU-DET.
+- Others on Pi 4/5 + Hailo, KV260, and EdgeQC.
+
+Several entries already have resident Llama, Hailo, or multi-device tables.
+
+**Our differentiation should be:**
+1. Typed defects on real boards with a stated evidence boundary.
+2. A guard that can't be bypassed: 0 unsafe actions on 200 cases, with confidence bounds.
+3. Measured proof of Arm optimisation on one budget phone: big-core pinning, KleidiAI ablation, persistent runner, a 45-minute thermal run, and energy per board.
+
+Lessons from past winners:
+- Bharat 2025 PS5 winner Ad Astra proved a speedup against a CPU baseline.
+- Arm Create 2026 mobile winner Voxel won on scheduling across heterogeneous cores (+98% prefill, +26% time to first action) and reported energy in joules.
+
+The pattern is a clear baseline, a measured gain, and a whole-system experience.
+
+## 2. Product scope (freeze this first)
+
+> **Nirikshak is an offline, golden-reference PCB inspection station with a QC assistant, running on a budget Arm phone.** A known-good board per recipe is required. Template-free mode is labelled experimental.
+
+**Not claimed:** general anomaly detection, assembled-board (IPC-A-610) inspection, a replacement for AOI/ET/X-ray, or standards compliance.
+
+## 3. Acceptance criteria
+
+These are our own engineering targets, not Arm's. Every result is reported with N and a Wilson 95% bound.
+
+| # | Criterion | Target |
+|---|---|---|
+| A1 | DeepPCB, locked test split | Per-class P/R/F1, confusion matrix, mAP@0.33 and @0.5. Recall ≥ 0.90 on short and open |
+| A2 | Cross-dataset: trained on DeepPCB, tested on HRIPCB | Report as measured, then after adaptation (binarise + retrain). No target set in advance |
+| A3 | Our boards on the rig (≥ 60 good captures, ≥ 100 defect instances) | 0 critical escapes; false-reject rate ≤ 5% |
+| A4 | Invalid input: blur, dark, wrong recipe, misaligned, corrupt, missing golden (≥ 100 cases) | **Never PASS** (100% ESCALATE or error) |
+| A5 | Full loop on the phone, capture → dashboard | p50, p95 and p99 per stage; p95 ≤ 1 s; drift ≤ 15% over 45 min |
+| A6 | Advisor | 0 unsafe final actions on 200 scenarios; ≥ 95% of explanation facts traceable to the event or SOP; p50 latency ≤ 10 s (today 30 s) |
+| A7 | Reproducibility | A clean checkout reproduces A1 and A6 with one command each |
+
+## 4. Workstreams
+
+**P0: must be in the submission**
+1. **Evidence fixes.**
+   - State the timing boundary: p50 132 ms is `inspect()` alone; 6.6 boards/s is wall-clock and includes image reads, annotation and DB writes.
+   - Report both, defined.
+   - Update ROADMAP and README.
+2. **Validation.**
+   - Locked DeepPCB train/calibration/test split.
+   - Per-class metrics.
+   - HRIPCB cross-dataset run.
+   - Our own board set.
+   - The gate calibrated on the calibration split only.
+3. **Reliability gates.** IMAGE_VALID (blur, exposure) → RECIPE_VALID → ALIGN_VALID (ECC correlation and residual; homography for camera images) → inspect. Any failure gives ESCALATE.
+4. **Advisor redesign.**
+   - The policy engine decides the action.
+   - Llama only explains it, writes the shift summary, and answers questions about the log.
+   - A groundedness checker plus the existing guard.
+   - A persistent runner: `llama_main` in a stdin loop, built in CI.
+   - Raw-model results and guarded-system results are reported separately, always.
+5. **Phone performance campaign.**
+   - Per-stage timings.
+   - Threads 1/2/4/6/8, with and without `taskset` big-core pinning.
+   - KleidiAI on/off.
+   - Prefill on a ~600-token prompt.
+   - 45-minute runs: vision only, Llama only, both together.
+   - Battery temperature and current via `termux-battery-status`, giving joules per board.
+6. **Live demo rig.**
+   - Phone on a copy stand, two diffused lamps, matte background.
+   - Camera feed via IP Webcam.
+   - Screen mirrored with scrcpy for the virtual demo.
+
+**P1: strong if time allows**
+- Evidence-linked dashboard: original / aligned / overlay, recipe, operator override.
+- Recipe manager.
+- Fault injection: camera drop, corrupt model, DB full, runner timeout.
+- YOLOv8n baseline on the phone.
+- Defect acceptance matrix.
+- Risk register.
+
+**P2: only if ahead**
+- MediaTek NPU probe (1 day).
+- Hindi explanations.
+- LoRA fine-tune.
+
+**Explicitly not doing:**
+- A Pi/Hailo port.
+- Replacing the forest with a CNN without measured gain.
+- MES integration.
+- New defect categories.
+- Certification.
+
+## 5. Schedule
+
+| Dates | Focus | Exit check |
+|---|---|---|
+| **18–21 Dec** | Scope freeze, evidence fixes. Email tech-queries (application format, HRIPCB OK?). Ask Sivraj.P for EEE PCB-lab time and an IPC copy. Order a JLCPCB backup batch (2 layouts × 10). Buy the rig parts | ROADMAP/README consistent; boards and rig on the way |
+| **22 Dec–4 Jan** | Validation: split, per-class metrics, HRIPCB run, gate on the calibration split. Persistent runner + KleidiAI-off build in CI (runs in parallel) | A1/A2 tables generated by one script |
+| **5–11 Jan** | Etch and photograph our boards with controlled defects (cut trace, bridge, missing drill, scratch, residue). Reliability gates. Robustness sweep (brightness, blur, noise, rotation, scale, perspective) | A3 first pass; A4 passes |
+| **12–18 Jan** | Advisor redesign, 200 scenarios, mentor reviews 40, injection tests | A6 measured |
+| **19–25 Jan** | Phone performance campaign + fault injection | A5 tables; device CSVs committed |
+| **26 Jan–1 Feb** | Integration: dashboard evidence view, one-tap launch, live camera on the rig, acceptance matrix, model card | End-to-end live run on real boards |
+| **2–4 Feb** | Freeze. Reproduce from a clean install. Report, video, test report. 4 Feb is contingency | All of A1–A7 green, or honestly marked |
+| **5 Feb** | **Submit** | |
+| **6–14 Feb** | Rehearse the live demo and 15 likely Q&A questions. Backup recording | Two dry runs done |
+
+**If behind schedule, cut in this order:** P2 → YOLO baseline → recipe manager → HRIPCB adaptation.
+Never cut A4, A5 or A6.
+
+## 6. Repo artefacts by submission
+
+Keep these small and point each to the script that produced it:
+- `docs/TEST_PLAN.md`
+- `docs/VALIDATION_REPORT.md` (generated)
+- `docs/DEFECT_ACCEPTANCE_MATRIX.md`
+- `docs/RISK_REGISTER.md`
+- `docs/MODEL_CARD.md`
+- `results/device/*.csv`
+
+## 7. Final demo (about 4 minutes, live)
+
+1. **Problem:** a good board and a bad board.
+2. **Live on the rig:** PASS → REJECT → ESCALATE (blurred or wrong board).
+3. **Evidence:** the overlay, the type and severity, and the log record.
+4. **Llama on device:** an explanation, a shift summary, a question answered from the log, and the guard blocking a weaker action.
+5. **Numbers:**
+   - Accuracy on DeepPCB, HRIPCB and our own boards.
+   - p95 latency and how far it drifts over 45 min.
+   - Joules per board.
+   - KleidiAI and big-core gains.
+6. **Who it's for:** small PCB fabs, prototyping labs, college fab labs.
+
+## 8. Go/no-go before submitting
+
+All of these must be "yes":
+1. Can a clean checkout reproduce the headline vision numbers?
+2. Is there a sustained on-phone run with p95 latency and memory?
+3. Do invalid inputs never PASS?
+4. Can the LLM never weaken the action, and is its usefulness measured?
+5. Does every defect class map to a stated acceptance rule?
