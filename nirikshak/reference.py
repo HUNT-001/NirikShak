@@ -1,7 +1,7 @@
 """Golden-template inspection (PCB AOI style), CPU only.
 
 1. Align the golden image to the test image: phase correlation for the coarse
-   shift, then ECC affine refinement (tries both shift signs, keeps the better
+   shift, then ECC affine refinement (tries the other shift sign only if the first fit is poor, keeps the better
    correlation).
 2. Binarise both and take tolerant differences: "extra" copper (in test, not
    within `tol` px of reference copper) and "missing" copper (vice versa). The
@@ -40,6 +40,7 @@ class RefConfig:
     win: int = 16           # context margin around a candidate for topology features
     copper_dark: bool = True  # DeepPCB: copper is black on white
     ecc_iters: int = 40
+    ecc_good: float = 0.98  # good enough: do not also try the opposite shift direction
     ecc_scale: float = 0.5  # run ECC at this scale for speed, then lift the warp
     patch: int = 8          # >0: append patch x patch appearance maps to the features
 
@@ -81,6 +82,8 @@ def align_warp(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.nd
         if cc > best_cc:
             best_cc, best_W = cc, W.copy()
             best_W[:, 2] /= s
+        if best_cc >= cfg.ecc_good:
+            break
     warped = cv2.warpAffine(_gray(ref), best_W, (t.shape[1], t.shape[0]),
                             flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
     return warped, float(best_cc), best_W

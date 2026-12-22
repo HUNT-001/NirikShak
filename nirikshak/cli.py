@@ -64,6 +64,8 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     counts: dict[str, int] = {}
     lat: list[float] = []
     loop: list[float] = []
+    stages: dict[str, list[float]] = {}
+    rows: list[str] = []
     t0 = t_prev = time.perf_counter()
     for name, img in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)):
         res = insp.inspect(img, name)
@@ -79,9 +81,12 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
             top = res.regions[0] if res.regions else None
             print(f"{name:40s} {res.decision:8s} score={res.score:6.1f} p={res.p_defect:.2f} "
                   f"{(top.label + '/' + top.severity) if top else res.reason:24s} {res.timings_ms['total']:.0f}ms")
+        for k, v in res.timings_ms.items():
+            stages.setdefault(k, []).append(v)
         now = time.perf_counter()
         loop.append(round((now - t_prev) * 1e3, 1))
         t_prev = now
+        rows.append(f"{now - t0:.2f},{name},{res.decision},{lat[-1]},{loop[-1]}")
     wall = time.perf_counter() - t0  # before waiting for the background advisor
     insp.close()
     lat.sort()
@@ -93,7 +98,14 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     summary = {"frames": len(lat), "decisions": counts,
                "latency_ms_p50": pct(lat, 0.5), "latency_ms_p95": pct(lat, 0.95),   # inspection only
                "loop_ms_p50": pct(loop, 0.5), "loop_ms_p95": pct(loop, 0.95),       # + read, log, draw, dashboard
+               "loop_ms_max": pct(loop, 1.0),
+               # Far above the median means the OS paused or throttled the process, not that the board was hard.
+               "stalled": sum(v > 5 * pct(loop, 0.5) for v in loop), "stalled_s": round(sum(
+                   v for v in loop if v > 5 * pct(loop, 0.5)) / 1e3, 1),
+               "stage_ms_p50": {k: pct(sorted(v), 0.5) for k, v in stages.items()},
                "fps": round(len(lat) / wall, 2) if lat else None}
+    if a.csv:
+        Path(a.csv).write_text("t_s,frame,decision,inspect_ms,loop_ms\n" + "\n".join(rows) + "\n")
     print(json.dumps(summary))
     if a.serve and a.hold:
         print("serving; Ctrl+C to stop")
@@ -121,7 +133,7 @@ def cmd_demo(a: argparse.Namespace, cfg: Config) -> None:
     cfg.db = str(root / "demo.db")
     Path(cfg.db).unlink(missing_ok=True)
     s = cmd_run(argparse.Namespace(source=str(root / "line"), serve=a.serve, save_dir=str(root / "flagged"),
-                                   max=None, fps=None, no_advise=False, quiet=True, hold=a.serve is not None), cfg)
+                                   max=None, fps=None, csv=None, no_advise=False, quiet=True, hold=a.serve is not None), cfg)
     truth = {p.name: d for p, d in items}
     from .store import Store
     rows = Store(cfg.db).recent(10_000)
@@ -200,6 +212,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--save-dir")
     r.add_argument("--max", type=int)
     r.add_argument("--fps", type=float)
+    r.add_argument("--csv", help="write one timing row per board")
     r.add_argument("--no-advise", action="store_true")
     r.add_argument("--quiet", action="store_true")
 
