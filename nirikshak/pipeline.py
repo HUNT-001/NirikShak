@@ -49,7 +49,7 @@ class Config:
     validity: ValidityConfig = field(default_factory=ValidityConfig)
     runner: RunnerConfig = field(default_factory=RunnerConfig)
     product: ProductConfig = field(default_factory=ProductConfig)
-    advisor_variant: str = "llm_agent"
+    advisor_variant: str = "llm_explain"
     max_tool_rounds: int = 1
     calibration: str = "calibration.json"
     classifier_onnx: str = ""
@@ -170,6 +170,7 @@ class Inspector:
     def close(self) -> None:
         if self.advisor:
             self.advisor.drain()
+            self.advisor.a.runner.close()
 
 
 def annotate(img: np.ndarray | None, res: Result) -> np.ndarray:

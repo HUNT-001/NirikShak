@@ -5,7 +5,7 @@
   nirikshak demo [--n 60]                 synthetic parts, no dataset needed
   nirikshak tune-llm [--mock] [--budget 12]
   nirikshak advise --event '{...}'        one advisory call (tests the Llama runner)
-  nirikshak eval-advisor [--variants rules,policy,llm_bare,llm_context,llm_agent]
+  nirikshak eval-advisor [--variants rules,policy,llm_bare,llm_context,llm_agent,llm_explain]
   nirikshak validate --root PCBData       per-class, unseen-board and bad-input report
   nirikshak bench deeppcb --root PCBData [--train]  |  bench mvtec --category DIR
 """
@@ -170,7 +170,7 @@ def cmd_eval_advisor(a: argparse.Namespace, cfg: Config) -> None:
     for v in a.variants.split(","):
         r = evaluate(cases, v, LlamaRunner(cfg.runner), max_tool_rounds=cfg.max_tool_rounds)
         out.append(r)
-        print(json.dumps({k: r[k] for k in r if k != "failures"}))
+        print(json.dumps({k: r[k] for k in r if k not in ("failures", "fallbacks", "texts")}))
     if a.report:
         Path(a.report).write_text(json.dumps(out, indent=2))
 
@@ -242,7 +242,7 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--use-db", action="store_true", help="use the line's inspection log for history")
 
     e = sub.add_parser("eval-advisor")
-    e.add_argument("--variants", default="rules,policy,llm_bare,llm_context,llm_agent")
+    e.add_argument("--variants", default="rules,policy,llm_bare,llm_context,llm_agent,llm_explain")
     e.add_argument("--golden", default="data/golden_advice.jsonl")
     e.add_argument("--report", default="advisor_eval.json")
 

@@ -1,18 +1,26 @@
-"""ExecuTorch Llama runner (llama_main) + Llama 3.x chat template."""
+"""ExecuTorch Llama runners + Llama 3.x chat template.
+
+server : native/llm_server.cpp, a resident process. The model is loaded once and the fixed system prompt stays in the
+         KV cache, so each call only computes its own part.
+local / adb : ExecuTorch's llama_main, one process (and one model load) per call.
+"""
 from __future__ import annotations
 
 import json
 import re
+import select
 import shlex
 import subprocess
 import tempfile
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 
 @dataclass
 class RunnerConfig:
-    mode: str = "off"                 # off | local | adb
+    mode: str = "off"                 # off | server | local | adb
     binary: str = "./llama_main"
     model: str = "llama3_2_1b.pte"
     tokenizer: str = "tokenizer.model"
@@ -25,9 +33,19 @@ class RunnerConfig:
 
 def render_chat(messages: list[dict]) -> str:
     """Llama 3.x instruct template. Roles: system, user, assistant, ipython (tool results).
-    BOS comes from the .pte metadata, so it is not written here. Ends with an open assistant header."""
-    out = [f"<|start_header_id|>{m['role']}<|end_header_id|>\n\n{m['content']}<|eot_id|>" for m in messages]
-    return "".join(out) + "<|start_header_id|>assistant<|end_header_id|>\n\n"
+    The runners add BOS (num_bos=1), so it is not written here. Ends with an open assistant header."""
+    return "".join(_turn(m) for m in messages) + "<|start_header_id|>assistant<|end_header_id|>\n\n"
+
+
+def _turn(m: dict) -> str:
+    return f"<|start_header_id|>{m['role']}<|end_header_id|>\n\n{m['content']}<|eot_id|>"
+
+
+def split_prefix(prompt: str) -> tuple[str, str]:
+    """(system turn, the rest). The cut is right after <|eot_id|>, so tokenising the parts separately changes nothing."""
+    head = "<|start_header_id|>system<|end_header_id|>"
+    cut = prompt.find("<|eot_id|>") + len("<|eot_id|>")
+    return (prompt[:cut], prompt[cut:]) if prompt.startswith(head) and cut < len(prompt) else ("", prompt)
 
 
 def parse_observer(text: str) -> dict:
@@ -35,7 +53,10 @@ def parse_observer(text: str) -> dict:
     m = re.search(r"PyTorchObserver\s*(\{.*?\})", text)
     if not m:
         return {}
-    s = json.loads(m.group(1))
+    return observer_stats(json.loads(m.group(1)))
+
+
+def observer_stats(s: dict) -> dict:
     out = {"prompt_tokens": s.get("prompt_tokens"), "generated_tokens": s.get("generated_tokens")}
     try:
         out["ttft_ms"] = s["first_token_ms"] - s["inference_start_ms"]
@@ -46,7 +67,7 @@ def parse_observer(text: str) -> dict:
             out["load_ms"] = s["model_load_end_ms"] - s["model_load_start_ms"]
     except (KeyError, TypeError):
         pass
-    return out
+    return {**out, **{k: s[k] for k in ("prefix_cached", "prefix_tokens") if k in s}}
 
 
 def generated_text(raw: str) -> str:
@@ -56,19 +77,86 @@ def generated_text(raw: str) -> str:
     return tail.split("<|eot_id|>")[0].strip()
 
 
+class LlamaServer:
+    """Client for native/llm_server.cpp. Starts on first use, restarts after a crash or a timeout."""
+
+    def __init__(self, cfg: RunnerConfig):
+        self.cfg, self.p, self._buf, self._lock = cfg, None, b"", threading.Lock()
+
+    def _read(self, n: int | None, deadline: float) -> bytes:
+        """`n` bytes, or one line without its newline when n is None."""
+        while (b"\n" not in self._buf) if n is None else (len(self._buf) < n):
+            if not select.select([self.p.stdout], [], [], max(0.0, deadline - time.monotonic()))[0]:
+                raise subprocess.TimeoutExpired("llm_server", self.cfg.timeout_s)
+            chunk = self.p.stdout.read1(65536)
+            if not chunk:
+                raise subprocess.SubprocessError("llm_server stopped")
+            self._buf += chunk
+        cut = self._buf.index(b"\n") if n is None else n
+        out, self._buf = self._buf[:cut], self._buf[cut + (n is None):]
+        return out
+
+    def _start(self, deadline: float) -> None:
+        c = self.cfg
+        self._buf = b""
+        self.p = subprocess.Popen([c.binary, f"--model_path={c.model}", f"--tokenizer_path={c.tokenizer}",
+                                   f"--cpu_threads={c.threads}"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        line = self._read(None, deadline)
+        if line != b"READY":
+            raise subprocess.SubprocessError(f"llm_server: {line.decode(errors='replace')[:200]}")
+
+    def generate(self, prompt: str) -> tuple[str, dict]:
+        prefix, suffix = (x.encode() for x in split_prefix(prompt))
+        with self._lock:
+            deadline = time.monotonic() + self.cfg.timeout_s
+            try:
+                if self.p is None or self.p.poll() is not None:
+                    self._start(deadline)
+                self.p.stdin.write(b"GEN %d %d %d\n" % (self.cfg.max_new_tokens, len(prefix), len(suffix)) + prefix + suffix)
+                self.p.stdin.flush()
+                head = self._read(None, deadline).decode(errors="replace")
+                if not head.startswith("OK "):
+                    raise subprocess.SubprocessError(f"llm_server: {head[:200]}")
+                _, n, stats = head.split(" ", 2)
+                text = self._read(int(n), deadline).decode(errors="replace")
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.close()  # a late reply must never be read as the answer to the next prompt
+                raise
+        return text.split("<|eot_id|>")[0].strip(), observer_stats(json.loads(stats))
+
+    def close(self) -> None:
+        if self.p is not None:
+            self.p.kill()
+            self.p.wait()
+            for f in (self.p.stdin, self.p.stdout):
+                try:
+                    f.close()
+                except OSError:
+                    pass
+            self.p = None
+
+
 class LlamaRunner:
     def __init__(self, cfg: RunnerConfig):
         self.cfg = cfg
+        self.server = LlamaServer(cfg) if cfg.mode == "server" else None
+
+    def close(self) -> None:
+        if self.server:
+            self.server.close()
 
     @property
     def enabled(self) -> bool:
-        return self.cfg.mode in ("local", "adb")
+        return self.cfg.mode in ("server", "local", "adb")
 
     def generate(self, prompt: str) -> tuple[str, dict]:
         """Returns (generated text, stats)."""
         c = self.cfg
+        if self.server:
+            return self.server.generate(prompt)
         args = (f"--model_path={c.model} --tokenizer_path={c.tokenizer} --seq_len={c.seq_len} "
-                f"--temperature=0 --cpu_threads={c.threads}")
+                f"--temperature=0 --cpu_threads={c.threads} --num_bos=1")
         if c.mode == "local":
             res = subprocess.run([c.binary, *shlex.split(args), f"--prompt={prompt}"],
                                  capture_output=True, text=True, timeout=c.timeout_s)

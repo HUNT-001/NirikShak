@@ -1,6 +1,6 @@
 name: android-runner
 # Builds, on GitHub's machines, everything the phone needs for Llama:
-#   job "runner": llama_main for Android arm64 (XNNPACK + KleidiAI)        -> artifact llama_main-arm64
+#   job "runner": llama_main + llm_server for Android arm64, built twice   -> artifacts llm-runners-arm64-kleidi-ON / -OFF
 #   job "model" : Llama 3.2 1B Instruct .pte + tokenizer.model             -> artifact llama-model (kept 1 day)
 # The model job needs a repo secret HF_TOKEN (Hugging Face token of an account that accepted the Llama 3.2 licence).
 # Run: Actions tab -> android-runner -> Run workflow. Keep the repo private: the model artifact is Llama-derived.
@@ -9,13 +9,21 @@ on:
     inputs:
       group_size: {description: "8da4w group size", default: "128"}
       max_seq:    {description: "max sequence length", default: "1024"}
+      model:      {description: "also export the model (needs HF_TOKEN; not needed if the phone already has it)", type: boolean, default: false}
 env:
   ET_TAG: v1.6.0          # export the .pte with this same tag (PTE files are only guaranteed on the same/next release)
 jobs:
   runner:
+    # KleidiAI on is the product build. KleidiAI off differs only in that flag, to measure what Arm's kernels bring.
+    strategy:
+      fail-fast: false
+      matrix:
+        kleidi: ["ON", "OFF"]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
+      - uses: actions/checkout@v4
+        with: {path: nirikshak}
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - name: Fetch ExecuTorch
@@ -36,6 +44,7 @@ jobs:
             -DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON -DEXECUTORCH_ENABLE_LOGGING=1 \
             -DPYTHON_EXECUTABLE=python -DEXECUTORCH_BUILD_XNNPACK=ON \
             -DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON -DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON \
+            -DEXECUTORCH_XNNPACK_ENABLE_KLEIDI=${{ matrix.kleidi }} \
             -DEXECUTORCH_BUILD_KERNELS_LLM=ON -Bcmake-out-android .
           cmake --build cmake-out-android -j"$(nproc)" --target install --config Release
       - name: Build llama_main
@@ -50,12 +59,24 @@ jobs:
             -DEXECUTORCH_BUILD_KERNELS_LLM=ON -DSUPPORT_REGEX_LOOKAHEAD=ON \
             -Bcmake-out-android/examples/models/llama examples/models/llama
           cmake --build cmake-out-android/examples/models/llama -j"$(nproc)" --config Release
+          mkdir -p out && cp cmake-out-android/examples/models/llama/llama_main out/
+      - name: Build llm_server (resident process, same target with our main file)
+        working-directory: executorch
+        run: |
+          cp ../nirikshak/native/llm_server.cpp examples/models/llama/main.cpp
+          cmake --build cmake-out-android/examples/models/llama -j"$(nproc)" --config Release
+          cp cmake-out-android/examples/models/llama/llama_main out/llm_server
+          ls -l out
+          # The flag must really have reached the build.
+          n=$("$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm -C cmake-out-android/lib/libkleidiai.a 2>/dev/null | wc -l || true)
+          echo "KleidiAI=${{ matrix.kleidi }}, symbols in libkleidiai.a: $n"
       - uses: actions/upload-artifact@v4
         with:
-          name: llama_main-arm64
-          path: executorch/cmake-out-android/examples/models/llama/llama_main
+          name: llm-runners-arm64-kleidi-${{ matrix.kleidi }}
+          path: executorch/out/
           retention-days: 7
   model:
+    if: ${{ inputs.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

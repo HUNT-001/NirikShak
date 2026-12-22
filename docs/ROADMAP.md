@@ -9,7 +9,7 @@ Phase 1 is submitted and shortlisted. Phase 2 (PoC) is due **5 Feb 2027**, final
 | A3 Own boards on the rig | not started, needs boards and the stand | |
 | A4 Unusable photos never PASS | **met in software** (0 of 500 in each of 11 conditions); to repeat with real photos | VALIDATION.md section 5 |
 | A5 Sustained phone run, p50/p95/p99, heat, energy | not started | |
-| A6 Advisor: 200 scenarios, 0 unsafe, p50 <= 10 s | not started; today 35 scenarios and 30 s | [BENCHMARKS.md](BENCHMARKS.md) section 2 |
+| A6 Advisor: 200 scenarios, 0 unsafe, p50 <= 10 s | resident runner and explain-only role written and tested off-device; phone run and 200 scenarios next. Today: 35 scenarios, 30 s | [BENCHMARKS.md](BENCHMARKS.md) section 2 |
 | A7 One-command reproduction | vision done (`make validate`), advisor pending | |
 
 ## Known weak points

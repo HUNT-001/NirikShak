@@ -4,7 +4,7 @@ classifier_onnx = ""               # auto mode defect-type classifier (scripts/t
 db = "inspections.db"
 trend_window = 50
 lattice_refresh = 30
-advisor_variant = "llm_agent"      # rules | policy | llm_bare | llm_context | llm_agent
+advisor_variant = "llm_explain"    # policy decides, Llama explains. Others: rules | policy | llm_bare | llm_context | llm_agent
 max_tool_rounds = 1
 
 [product]                          # set template + ref_model for golden-image (reference) mode

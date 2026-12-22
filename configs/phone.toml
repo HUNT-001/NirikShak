@@ -4,7 +4,7 @@ classifier_onnx = ""               # auto mode defect-type classifier (scripts/t
 db = "inspections.db"
 trend_window = 50
 lattice_refresh = 30
-advisor_variant = "llm_agent"      # rules | policy | llm_bare | llm_context | llm_agent
+advisor_variant = "llm_explain"    # policy decides, Llama explains. Others: rules | policy | llm_bare | llm_context | llm_agent
 max_tool_rounds = 1
 
 [product]                          # set template + ref_model for golden-image (reference) mode
@@ -47,8 +47,8 @@ major_peak_z = 25.0
 max_width_loss = 0.2
 
 [runner]                           # Llama 3.2 1B Instruct via ExecuTorch llama_main
-mode = "local"                       # off | local (on device) | adb (laptop drives the phone)
-binary = "/data/data/com.termux/files/home/llama/llama_main"
+mode = "server"                      # server: resident llm_server | local: llama_main per call | adb | off
+binary = "/data/data/com.termux/files/home/llama/llm_server"
 model = "/data/data/com.termux/files/home/llama/llama3_2_1b.pte"
 tokenizer = "/data/data/com.termux/files/home/llama/tokenizer.model"
 workdir = "/data/data/com.termux/files/home/llama"

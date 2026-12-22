@@ -11,7 +11,11 @@ Per REJECT / ESCALATE event:
      recorded, never silent.
 Any failure falls back to the deterministic policy engine, labelled as such.
 
-Variants (for evaluation against baselines): rules | policy | llm_bare | llm_context | llm_agent.
+`llm_explain` (the default) uses the model differently: the policy engine decides the action, urgency and checks, and
+Llama only writes the explanation for the operator. The explanation is shown only if it passes `explanation_problem`
+(no other action, no number that is not in the facts); otherwise the operator sees the procedure text.
+
+Variants (for evaluation against baselines): rules | policy | llm_bare | llm_context | llm_agent | llm_explain.
 """
 from __future__ import annotations
 
@@ -44,6 +48,13 @@ SYSTEM = (
     "location twice). Critical single parts: SCRAP. ESCALATE events: RECHECK. Use the procedures' check list for "
     "operator_check."
 )
+EXPLAIN = (
+    "You explain quality-control decisions to a factory operator in simple English. The decision is final: never change it "
+    "or suggest another one. Write two short sentences: why this decision was made, and what to check first. Use only the "
+    "facts given. No lists, no headings."
+)
+MEANING = {"STOP_LINE": "stop the line", "SCRAP": "scrap this part", "REWORK": "rework this part",
+           "RECHECK": "inspect this part again by hand", "CONTINUE": "accept and continue"}
 TOOL_NOTE = (
     "\n\nIf you need more information, reply ONLY with function calls in this format: "
     "[func_name(param=value)]. Functions:\n"
@@ -142,6 +153,28 @@ def extract_json(text: str) -> dict | None:
     return None
 
 
+_OTHER_ACTION = {  # wording that would tell the operator to do something else
+    "STOP_LINE": r"\b(stop|halt|shut ?down)\w*\b[^.]{0,20}\b(line|production|machine)", "SCRAP": r"\b(scrap|discard|throw away)",
+    "REWORK": r"\b(rework|repair)", "CONTINUE": r"\b(accept(ed|able)?|continue|safe to (use|ship)|can be (used|shipped)|no action)\b"}
+
+
+def explanation_problem(text: str, action: str, facts: str) -> str | None:
+    """Why this explanation must not be shown, or None. Deliberately strict: rejecting a good one only costs wording."""
+    words = text.split()
+    if not 6 <= len(words) <= 70 or text[-1] not in ".!":
+        return "too short, too long or cut off"
+    if "<" in text or "{" in text or "|" in text:
+        return "format text copied from the prompt"
+    allowed = set(re.findall(r"\d+(?:\.\d+)?", facts))
+    extra = [n for n in re.findall(r"\d+(?:\.\d+)?", text) if n not in allowed]
+    if extra:
+        return f"number not in the facts: {extra[0]}"
+    for other, pat in _OTHER_ACTION.items():
+        if other != action and re.search(pat, text, re.I):
+            return f"mentions another action: {other}"
+    return None
+
+
 def validate(d: dict, kb: KnowledgeBase, label: str) -> dict:
     out = {"action": d["action"]}
     u = str(d.get("urgency", "")).lower()
@@ -157,7 +190,7 @@ def validate(d: dict, kb: KnowledgeBase, label: str) -> dict:
 # ---------------------------------------------------------------- assistant
 @dataclass
 class AssistantConfig:
-    variant: str = "llm_agent"      # rules | policy | llm_bare | llm_context | llm_agent
+    variant: str = "llm_explain"    # rules | policy | llm_bare | llm_context | llm_agent | llm_explain
     max_tool_rounds: int = 1
     sop_chunks: int = 2
 
@@ -217,6 +250,8 @@ class QCAssistant:
             return {**out, "source": "policy", "latency_ms": _ms(t0),
                     **({} if v == "policy" else {"fallback_reason": "LLM disabled"})}
 
+        if v == "llm_explain":
+            return self._explain(event, trend, similar, t0)
         use_ctx, use_tools = v in ("llm_context", "llm_agent"), v == "llm_agent"
         rounds = self.cfg.max_tool_rounds if use_tools else 0
         system = SYSTEM + (TOOL_NOTE + self.tools.specs_compact() if use_tools else "")
@@ -251,6 +286,33 @@ class QCAssistant:
             out = policy_advice(event, trend, similar, self.kb)
             return {**out, "source": "policy", "fallback_reason": f"{type(e).__name__}: {str(e)[:120]}",
                     "latency_ms": _ms(t0)}
+
+
+    def _explain(self, event: dict, trend: dict, similar: dict, t0: float) -> dict:
+        out = policy_advice(event, trend, similar, self.kb)
+        n = similar.get("same_type", 0)
+        why = [f"Decision: {out['action']} ({MEANING[out['action']]}).",
+               f"Defect: {event.get('label')}, severity {event.get('severity')}."]
+        if event.get("decision") == "ESCALATE":
+            why.append("The camera system is not sure, so a person must look.")
+        if n > 1:
+            why.append(f"Same defect type {n} times in the last {similar.get('scanned_parts', 50)} parts.")
+        if similar.get("same_location_max", 0) > 1:
+            why.append(f"{similar['same_location_max']} of them at the same place on the board.")
+        if rising(trend):
+            why.append("The defect rate is rising.")
+        facts = "\n".join([*why, f"Likely cause: {out['root_cause']}", f"First check: {out['operator_check']}"])
+        base = {**out, "source": "policy", "facts": facts}
+        try:
+            text, stats = self.runner.generate(render_chat([{"role": "system", "content": EXPLAIN},
+                                                            {"role": "user", "content": facts}]))
+        except (subprocess.SubprocessError, OSError, ValueError) as e:
+            return {**base, "fallback_reason": f"{type(e).__name__}: {str(e)[:120]}", "latency_ms": _ms(t0)}
+        text = " ".join(text.split())
+        bad = explanation_problem(text, out["action"], facts)
+        if bad:
+            return {**base, "fallback_reason": bad, "rejected_text": text[:300], "stats": stats, "latency_ms": _ms(t0)}
+        return {**base, "source": "llama-executorch/llm_explain", "explanation": text, "stats": stats, "latency_ms": _ms(t0)}
 
 
 def _ms(t0: float) -> float:

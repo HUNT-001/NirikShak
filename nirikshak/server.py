@@ -73,7 +73,7 @@ async function tick(){try{
  const d=r.filter(e=>e.decision!=='PASS').slice(0,10);
  document.getElementById('ev').innerHTML=d.length?d.map(e=>{const a=e.advice,col=CL[e.decision];
   return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label||(e.mode==='invalid'?'image not usable':'defect'))}</b>${e.top_severity?`<span class="chip">${esc(e.top_severity)}</span>`:''}<span class="fr">${esc(e.frame)} · ${e.latency_ms} ms</span></div>`+
-  (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.root_cause)}</p><small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
+  (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.explanation||a.root_cause)}</p>${a.explanation?`<small>Likely cause: ${esc(a.root_cause)}</small>`:''}<small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
 }catch(e){document.getElementById('st').textContent='offline'}}
 setInterval(tick,1000);tick();
 </script></body></html>"""

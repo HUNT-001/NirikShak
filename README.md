@@ -29,7 +29,7 @@
 | **DeepPCB** (official split, 500 images, 3,140 defects) | **0.942 F1 · 0.950 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 F1 (quoted, not re-run) |
 | **Board groups never seen in training** (332 of those images) | **0.940 F1 · 0.949 mAP** |
 | **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |
-| **Vision on the phone** | **132 ms** median inspection time; **6.6 boards/s** (152 ms per board) for the whole loop including reading and logging. 9 boards, same decisions as the laptop, measured before the photo check was added |
+| **Vision on the phone** | **123 ms** median inspection, 177–184 ms p95; **7.1 boards/s** for the whole loop including reading and logging (200 boards per run, runs 2 and 3 of 3; run 1: 129 / 267 ms, 6.4 boards/s). Same decision counts as the laptop |
 | **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |
 | **QC assistant safety** (35 golden line situations) | **0 unsafe actions** reached the operator (old rule table: 14.3%) |
 
@@ -53,7 +53,7 @@
 Two independent pipelines, as PS 5 asks:
 
 - **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. The most confident region decides **PASS / REJECT / ESCALATE**. Before any of this, a validity check sends unusable photos and wrong boards to a human instead of judging them.
-- **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. **Llama 3.2 1B** proposes an action, a root cause and an operator check. A validator rejects malformed or template-echo answers, and a **safety guard** clamps the action between a policy floor and ceiling. If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
+- **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. The policy engine decides the action, urgency and check. **Llama 3.2 1B** explains that decision to the operator in two sentences. An explanation that names another action, invents a number or copies the prompt is discarded and the procedure text is shown instead. (The Phase 1 mode, where Llama proposes the action and a guard clamps it, is still available as `llm_agent`.) If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
 
 <p align="center"><img src="docs/media/pipeline.jpg" width="820" alt="Golden board, board under test, annotated result"></p>
 
@@ -87,7 +87,7 @@ Two independent pipelines, as PS 5 asks:
 | **2 threads, pinned to the big cores** | 17.7 tok/s vs 15.9 at 4 threads and 16.3 at 6; the little A55 cores slow every decode step |
 | Priority context packing, compact tool signatures | Policy and defect facts always fit the 1024-token window |
 | Async advisor + event coalescing | Vision never blocks; a burst of identical defects costs one Llama call |
-| Classical features + small forest instead of a CNN | 34 ms per DeepPCB image on a 2-core x86 CPU, 132 ms on the phone |
+| Classical features + small forest instead of a CNN | 34 ms per DeepPCB image on a 2-core x86 CPU, 123 ms on the phone |
 
 ## Insights carried over from Anvil (adaptive-llm-quantization)
 
@@ -138,7 +138,7 @@ The model is gated, and cross-compiling ExecuTorch locally is slow, so both are 
 1. Accept the Llama 3.2 licence on Hugging Face (`meta-llama/Llama-3.2-1B-Instruct`) and create a read token.
 2. Add it to the repo as the Actions secret `HF_TOKEN`.
 3. **Actions → android-runner → Run workflow** (defaults: `group_size=128`, `max_seq=1024`).
-4. Download the two artifacts: `llama_main-arm64` (the runner) and `llama-model` (`.pte` + `tokenizer.model`).
+4. Download the artifacts: `llm-runners-arm64-kleidi-ON` (`llm_server` and `llama_main`) and, when you tick **model**, `llama-model` (`.pte` + `tokenizer.model`). `llm-runners-arm64-kleidi-OFF` is the same build without Arm's KleidiAI kernels, for the comparison.
 
 The workflow pins ExecuTorch `v1.6.0`, builds `llama_main` with the NDK, XNNPACK and KleidiAI, and exports with `scripts/export_llama.sh` (8da4w, group 128, 4-bit embeddings, 1024 context).
 
@@ -150,11 +150,11 @@ git clone https://github.com/HUNT-001/NirikShak ~/NirikShak && cd ~/NirikShak
 bash scripts/setup_device.sh                  # x11-repo, opencv-python, numpy, dbus, editable install
 termux-setup-storage                          # access to Downloads for the CI artifacts
 mkdir -p ~/llama && cd ~/llama
-unzip ~/storage/downloads/llama_main-arm64.zip && unzip ~/storage/downloads/llama-model.zip
-chmod +x llama_main
+unzip ~/storage/downloads/llm-runners-arm64-kleidi-ON.zip && unzip ~/storage/downloads/llama-model.zip
+chmod +x llama_main llm_server
 ```
 
-`configs/phone.toml` points the runner at `~/llama` (`mode = "local"`, 2 threads) and enables golden-image mode.
+`configs/phone.toml` points the runner at `~/llama` (`mode = "server"`: a resident process that loads the model once, 2 threads) and enables golden-image mode.
 
 ### 5. Run the demo on the phone
 

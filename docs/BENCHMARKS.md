@@ -35,6 +35,7 @@ Per-type results, board groups never seen in training, and bad-photo tests are i
 | llm_context | 0.914 | 0.000 | 0.086 | 0.733 |
 | llm_agent | 0.943 | 0.000 | 0.057 | 0.500 |
 
+- **The LLM rows are not a fair test of the model and are due for a re-run.** They were measured without the start-of-text (BOS) token that Llama 3.2 expects: ExecuTorch 1.6 runners add it only with `--num_bos=1`, and the runner did not pass it. Fixed on 22 Dec 2026; the effect is not measured yet. The safety result (0 unsafe) does not depend on the model.
 - **rules** is the old severity x trend table. It misses same-location repeats and non-reworkable copper loss, so 14% of its actions are unsafe.
 - **policy** is the deterministic engine built from the same written policy, so 100% here is by construction. In production it is the guard floor under the LLM and the fallback when the LLM fails.
 - **LLM rows were measured on the OnePlus N6** (Llama 3.2 1B, ExecuTorch, 2 threads). Accuracy shown is after the safety guard. Before the guard the model is weak: it produced a valid answer in only 2.9% (llm_bare), 31% (llm_context) and 51% (llm_agent) of cases, and when it did, its action matched policy in 0 of 1, 2 of 11 and 3 of 18 cases (very small samples). The guard overrode or replaced the model in 3%, 17% and 37% of cases. `llm_bare` reaches 1.000 only because the guard falls back to the policy engine almost every time. No unsafe action reached the operator in any variant. The LLM does not improve action accuracy over the policy engine; its role is operator-facing wording, which this test does not score.
@@ -61,7 +62,17 @@ Measured on the phone itself, CPU only, no cloud.
 
 Prefill speed on realistic (~600-token) prompts, thermal behaviour and the advisor accuracy on the phone are measured separately (sections 2 and 5, filled in as they complete).
 
-**Vision pipeline (golden-image mode, 9 DeepPCB pairs):** p50 132 ms per board, 6.6 boards/s. These measure different things. 132 ms is the median of the inspection step alone (align, compare, classify, log one row). 6.6 boards/s is boards divided by wall-clock time (152 ms per board), which also includes reading both images. `nirikshak run` now prints both, as `latency_ms_*` and `loop_ms_*`. Nine boards is a smoke test, and the photo check (about 3 ms on the laptop) was added later, so this row is due for a longer re-run on the phone.
+**Vision pipeline (golden-image mode, first 200 pairs of DeepPCB group20085, 22 Dec 2026).** Screen on, wake lock held, 60 s between runs. Every run gave 190 REJECT and 10 ESCALATE, the same counts as the laptop.
+
+| Run | Inspection p50 | p95 | Whole loop p50 | p95 | max | Boards/s |
+|---|---|---|---|---|---|---|
+| 1 | 129 ms | 267 ms | 144 ms | 290 ms | 587 ms | 6.4 |
+| 2 | 123 ms | 184 ms | 137 ms | 198 ms | 368 ms | 7.1 |
+| 3 | 123 ms | 177 ms | 135 ms | 190 ms | 368 ms | 7.2 |
+
+Median time per stage (run 3): align 85 ms, compare 31 ms, classify 4 ms. "Inspection" excludes writing the log row; "whole loop" adds reading both images and logging. These are files, not live camera frames. Reproduce: `termux-wake-lock`, then `nirikshak --config configs/phone.toml run --source ~/DeepPCB/PCBData/group20085 --pairs --max 200 --quiet --no-advise`.
+
+Phase 1 quoted 132 ms and 6.6 boards/s from 9 boards. The same code on these 200 boards measured 202 ms p50, 507 ms p95 and 3.6 boards/s (one run, phone state not controlled). The alignment step has since been changed to stop once the first fit is good, with identical accuracy on the test split.
 
 **Vision pipeline (training-free periodic mode, `nirikshak demo --n 60`, 512 px working size):** p50 653 ms / p95 749 ms per frame (1.5 fps), 0 false rejects on 42 good frames, 2 of 18 defective frames missed. About 3x slower than the 2-core x86 VM (214 ms).
 

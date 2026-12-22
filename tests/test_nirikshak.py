@@ -1,5 +1,6 @@
 import json
 import stat
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -9,11 +10,11 @@ import numpy as np
 import pytest
 
 from anvil.objective import Objective
-from nirikshak.agent.assistant import Advisor, QCAssistant, extract_json, guard
+from nirikshak.agent.assistant import Advisor, AssistantConfig, QCAssistant, explanation_problem, extract_json, guard
 from nirikshak.agent.context import ContextBuilder, Section
 from nirikshak.agent.evaluate import build_store, evaluate, load_cases
 from nirikshak.agent.knowledge import KnowledgeBase, TokenCounter
-from nirikshak.agent.runner import LlamaRunner, RunnerConfig, generated_text, parse_observer
+from nirikshak.agent.runner import LlamaRunner, RunnerConfig, generated_text, parse_observer, render_chat, split_prefix
 from nirikshak.agent.tools import parse_tool_calls
 from nirikshak.bench import auroc, detection_scores
 from nirikshak.gate import PASS, REJECT, fit
@@ -57,10 +58,10 @@ def test_calibration_gate():
     assert 0 <= cal.p_defect(9) <= cal.p_defect(30) <= 1
 
 
-def _fake_runner(tmp: Path) -> Path:
-    """Stand-in for ExecuTorch llama_main (same flags, same stdout shape); see tests/fake_llama_main.py."""
-    p = tmp / "llama_main"
-    p.write_text(f"#!{sys.executable}\n" + (ROOT / "tests/fake_llama_main.py").read_text())
+def _fake_runner(tmp: Path, name: str = "fake_llama_main.py") -> Path:
+    """Stand-in for the ExecuTorch runners (same flags, same output shape); see tests/fake_*.py."""
+    p = tmp / name
+    p.write_text(f"#!{sys.executable}\n" + (ROOT / "tests" / name).read_text())
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
     return p
 
@@ -116,11 +117,12 @@ def test_agent_with_runner_tools_and_fallback(tmp_path):
     runner = LlamaRunner(RunnerConfig(mode="local", binary=str(_fake_runner(tmp_path))))
     ev = lambda c: {k: v for k, v in c["event"].items() if k != "bbox"}  # noqa: E731
     c = cases["escalate_blob"]  # the stand-in model asks for tools on this one
-    out = QCAssistant(build_store(c), runner).advise(ev(c))
+    agent = AssistantConfig(variant="llm_agent")
+    out = QCAssistant(build_store(c), runner, cfg=agent).advise(ev(c))
     assert out["source"].startswith("llama") and out["tool_calls"] == ["lookup_sop", "get_similar_events"]
     assert out["action"] == "RECHECK" and "guard_override" in out and out["context"]["final_tokens"] <= 1024 - 160
     c = cases["crit_repeat_loc_open"]
-    out = QCAssistant(build_store(c), runner).advise(ev(c))
+    out = QCAssistant(build_store(c), runner, cfg=agent).advise(ev(c))
     assert out["action"] == "STOP_LINE" and out["stats"]["ttft_ms"] == 950
     broken = LlamaRunner(RunnerConfig(mode="local", binary=str(tmp_path / "missing")))
     out = QCAssistant(build_store(c), broken).advise(ev(c))
@@ -146,6 +148,7 @@ def test_pipeline_logs_and_advises(tmp_path):
     cfg = Config()
     cfg.db, cfg.calibration = str(tmp_path / "t.db"), str(tmp_path / "none.json")
     cfg.runner = RunnerConfig(mode="local", binary=str(_fake_runner(tmp_path)))
+    cfg.advisor_variant = "llm_agent"
     insp = Inspector(cfg)
     rng = np.random.default_rng(4)
     r1 = insp.inspect(make_part(rng, defect="scratch"), "a")
@@ -271,3 +274,57 @@ def test_uncertain_defect_reaches_escalate(ref_inspector):
     assert top > 0
     ref_inspector.cfg.product.reject_conf, ref_inspector.cfg.product.escalate_conf = top + 0.01, top - 0.01
     assert ref_inspector.inspect(test).decision == "ESCALATE"
+
+
+def _server(tmp_path, **kw):
+    return LlamaRunner(RunnerConfig(mode="server", binary=str(_fake_runner(tmp_path, "fake_llm_server.py")), **kw))
+
+
+def test_split_prefix_is_lossless():
+    p = render_chat([{"role": "system", "content": "S"}, {"role": "user", "content": "U"}])
+    a, b = split_prefix(p)
+    assert a + b == p and a.endswith("<|eot_id|>") and "user" not in a
+    assert split_prefix("plain") == ("", "plain")
+
+
+def test_resident_server_reuses_process_and_prefix(tmp_path):
+    r = _server(tmp_path)
+    ask = lambda u: r.generate(render_chat([{"role": "system", "content": "S"}, {"role": "user", "content": u}]))  # noqa: E731
+    (t1, s1), pid = ask("a"), r.server.p.pid
+    t2, s2 = ask("b")
+    assert (t1, t2) == ("call 1 é", "call 2 é") and r.server.p.pid == pid
+    assert (s1["prefix_cached"], s2["prefix_cached"], s2["ttft_ms"]) == (False, True, 1000)
+    with pytest.raises(subprocess.SubprocessError):
+        ask("CRASH")
+    assert ask("c")[0] == "call 1 é"  # restarted
+    r.close()
+
+
+def test_resident_server_timeout_never_leaks_a_late_reply(tmp_path):
+    r = _server(tmp_path, timeout_s=1.0)
+    with pytest.raises(subprocess.TimeoutExpired):
+        r.generate("HANG")
+    assert r.server.p is None and r.generate("next")[0] == "call 1 é"
+    r.close()
+
+
+def test_explain_keeps_policy_action_and_rejects_ungrounded_text(tmp_path):
+    cases, r = {c["id"]: c for c in load_cases(ROOT / "data/golden_advice.jsonl")}, _server(tmp_path)
+    good = QCAssistant(build_store(cases["crit_single_open"]), r).advise(cases["crit_single_open"]["event"])
+    assert (good["action"], good["source"]) == ("SCRAP", "llama-executorch/llm_explain") and good["explanation"]
+    bad = QCAssistant(build_store(cases["crit_repeat_loc_open"]), r).advise(cases["crit_repeat_loc_open"]["event"])
+    assert (bad["action"], bad["source"]) == ("STOP_LINE", "policy")
+    assert "97" in bad["fallback_reason"] and "explanation" not in bad and bad["rejected_text"]
+    r.close()
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("The part is scrapped because the copper track is open. Check the etch bath first.", True),
+    ("The part has an open track but you can continue the line safely. Check the etch bath.", False),
+    ("The part is scrapped, or you may rework it later today. Check the etch bath.", False),
+    ("The part is scrapped because 12 tracks are open. Check the etch bath first.", False),
+    ("The part is scrapped because the copper", False),
+    ("<=20 words, concrete and short, about the etch bath and more.", False),
+])
+def test_explanation_filter(text, ok):
+    assert (explanation_problem(text, "SCRAP", "Decision: SCRAP (scrap this part). Defect: open, severity critical.") is None) == ok
