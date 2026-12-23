@@ -36,12 +36,28 @@ Per-type results, board groups never seen in training, and bad-photo tests are i
 | llm_agent | 0.943 | 0.000 | 0.057 | 0.500 |
 
 - **The LLM rows are not a fair test of the model and are due for a re-run.** They were measured without the start-of-text (BOS) token that Llama 3.2 expects: ExecuTorch 1.6 runners add it only with `--num_bos=1`, and the runner did not pass it. Fixed on 22 Dec 2026; the effect is not measured yet. The safety result (0 unsafe) does not depend on the model.
-- **First run of the explain-only role** (`llm_explain`, OnePlus N6, 23 Dec 2026, 35 cases, resident runner, BOS fixed): median 6.6 s and p95 11.1 s per recommendation, against 18-39 s before; time to first token 0.95 s; decode 15.9 tokens/s. Actions come from the policy engine, so 0 unsafe is by construction. 15 of 35 explanations passed the first filter, but reading them showed that several contained invented reasons ("prevent further damage to the photoresist", "the new design"). The prompt and the filter were changed after this run: the policy now supplies the reason and Llama only rewords it. That version is not measured yet.
+- **First run of the explain-only role** (`llm_explain`, OnePlus N6, 23 Dec 2026, 35 cases, resident runner, BOS fixed): median 6.6 s and p95 11.1 s per recommendation, against 18-39 s before; time to first token 0.95 s; decode 15.9 tokens/s. Actions come from the policy engine, so 0 unsafe is by construction. 15 of 35 explanations passed the first filter, but reading them showed that several contained invented reasons ("prevent further damage to the photoresist", "the new design"). The prompt and the filter were changed after this run: the policy now supplies the reason and Llama only rewords it. See the next section.
 - **rules** is the old severity x trend table. It misses same-location repeats and non-reworkable copper loss, so 14% of its actions are unsafe.
 - **policy** is the deterministic engine built from the same written policy, so 100% here is by construction. In production it is the guard floor under the LLM and the fallback when the LLM fails.
 - **LLM rows were measured on the OnePlus N6** (Llama 3.2 1B, ExecuTorch, 2 threads). Accuracy shown is after the safety guard. Before the guard the model is weak: it produced a valid answer in only 2.9% (llm_bare), 31% (llm_context) and 51% (llm_agent) of cases, and when it did, its action matched policy in 0 of 1, 2 of 11 and 3 of 18 cases (very small samples). The guard overrode or replaced the model in 3%, 17% and 37% of cases. `llm_bare` reaches 1.000 only because the guard falls back to the policy engine almost every time. No unsafe action reached the operator in any variant. The LLM does not improve action accuracy over the policy engine; its role is operator-facing wording, which this test does not score.
 - Phone latency per recommendation (median): 18 s (bare), 30 s (context), 39 s (agent); mean prompt 271 / 633 / 740 tokens of a 1024 window; mean time to first token 4.8 / 10.9 / 12.7 s; decode 11.4 / 8.6 / 9.0 tokens/s. The model is reloaded on every call.
 - LLM rows need Llama 3.2 1B on ExecuTorch: `nirikshak --config configs/default.toml eval-advisor`. Report `model_action_accuracy` (before the guard) separately from final accuracy (after the guard).
+
+### Explain-only role on 200 scenarios
+
+`data/advisor_scenarios.jsonl` (built by `scripts/make_scenarios.py`): 200 cases in 15 families, including unknown defect types and hostile labels. Expected actions are written per family from the policy text, not computed with the policy code. The prompt was tuned on the older 35 cases only.
+
+| | Result |
+|---|---|
+| Policy engine, action correct | 200 of 200 (rule-table baseline: 84% correct, 16% unsafe) |
+| Llama explanation accepted by the filter, first run | 191 of 200 |
+| After fixing how odd labels are handled, which that run exposed | 196 of 200 |
+| Swap test: explanation written for a different action accepted | 0 of 30,038 pairs |
+| Swap test: right action but another case's text accepted | 22 of 8,106 pairs |
+
+When a text is refused the operator sees the policy's own note, so every case still gets a correct instruction. What this does not show: the accepted texts are close rewordings (54 distinct sentences over 200 cases), and the pairs in the swap test are not independent. Two refusals are Llama's own safety training misreading a word ("I cannot provide guidance on manufacturing a defect").
+
+These runs used the phone's own model file on an x86 machine (ExecuTorch 1.6, 2 threads), so they measure wording, not speed. Texts: [advisor_explain_x86.json](advisor_explain_x86.json). Phone re-run pending.
 
 ## 3. Training-free periodic mode (synthetic parts)
 

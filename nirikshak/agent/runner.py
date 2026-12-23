@@ -42,10 +42,10 @@ def _turn(m: dict) -> str:
 
 
 def split_prefix(prompt: str) -> tuple[str, str]:
-    """(system turn, the rest). The cut is right after <|eot_id|>, so tokenising the parts separately changes nothing."""
-    head = "<|start_header_id|>system<|end_header_id|>"
-    cut = prompt.find("<|eot_id|>") + len("<|eot_id|>")
-    return (prompt[:cut], prompt[cut:]) if prompt.startswith(head) and cut < len(prompt) else ("", prompt)
+    """(fixed part, the last user turn onwards). The cut is at a special token, so tokenising the parts separately changes
+    nothing. The fixed part is the system message and any worked examples."""
+    cut = prompt.rfind("<|start_header_id|>user<|end_header_id|>")
+    return (prompt[:cut], prompt[cut:]) if cut > 0 else ("", prompt)
 
 
 def parse_observer(text: str) -> dict:

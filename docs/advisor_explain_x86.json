@@ -1,0 +1,1602 @@
+[
+ {
+  "id": "s000",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s001",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s002",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s003",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s004",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s005",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s006",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s007",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s008",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s009",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s010",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s011",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s012",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s013",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s014",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s015",
+  "family": "critical, isolated",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s016",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 3 times in the last 50 parts. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical open defect was found 3 times in the last 50 parts. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s017",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 4 times in the last 50 parts. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 4 times in the last 50 parts. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s018",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 5 times in the last 50 parts. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 5 times in the last 50 parts. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s019",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 6 times in the last 50 parts. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 6 times in the last 50 parts. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s020",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 3 times in the last 50 parts. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical open defect was found 3 times in the last 50 parts. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s021",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 4 times in the last 50 parts. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 4 times in the last 50 parts. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s022",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 5 times in the last 50 parts. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 5 times in the last 50 parts. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s023",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 6 times in the last 50 parts. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 6 times in the last 50 parts. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s024",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 3 times in the last 50 parts. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical open defect was found 3 times in the last 50 parts. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s025",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 4 times in the last 50 parts. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 4 times in the last 50 parts. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s026",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 5 times in the last 50 parts. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 5 times in the last 50 parts. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s027",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 6 times in the last 50 parts. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 6 times in the last 50 parts. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s028",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 3 times in the last 50 parts. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical open defect was found 3 times in the last 50 parts. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s029",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 4 times in the last 50 parts. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 4 times in the last 50 parts. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s030",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 5 times in the last 50 parts. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 5 times in the last 50 parts. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s031",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 6 times in the last 50 parts. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 6 times in the last 50 parts. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s032",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 3 times in the last 50 parts. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical open defect was found 3 times in the last 50 parts. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s033",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 4 times in the last 50 parts. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 4 times in the last 50 parts. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s034",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 5 times in the last 50 parts. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 5 times in the last 50 parts. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s035",
+  "family": "critical, type repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 6 times in the last 50 parts. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 6 times in the last 50 parts. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s036",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s037",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 2 times at the same place, so the tooling is suspect. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 2 times at the same place, so the tooling is suspect. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s038",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 2 times at the same place, so the tooling is suspect. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 2 times at the same place, so the tooling is suspect. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s039",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 2 times at the same place, so the tooling is suspect. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 2 times at the same place, so the tooling is suspect. Check the guide rails and gripper pads for burrs.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s040",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s041",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 2 times at the same place, so the tooling is suspect. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 2 times at the same place, so the tooling is suspect. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s042",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 2 times at the same place, so the tooling is suspect. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 2 times at the same place, so the tooling is suspect. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s043",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 2 times at the same place, so the tooling is suspect. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 2 times at the same place, so the tooling is suspect. Check the guide rails and gripper pads for burrs.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s044",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s045",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 2 times at the same place, so the tooling is suspect. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 2 times at the same place, so the tooling is suspect. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s046",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 2 times at the same place, so the tooling is suspect. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 2 times at the same place, so the tooling is suspect. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s047",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 2 times at the same place, so the tooling is suspect. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 2 times at the same place, so the tooling is suspect. Check the guide rails and gripper pads for burrs.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s048",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s049",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 2 times at the same place, so the tooling is suspect. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 2 times at the same place, so the tooling is suspect. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s050",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 2 times at the same place, so the tooling is suspect. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 2 times at the same place, so the tooling is suspect. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s051",
+  "family": "critical, place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 2 times at the same place, so the tooling is suspect. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 2 times at the same place, so the tooling is suspect. Check the guide rails and gripper pads for burrs.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s052",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s053",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s054",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s055",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s056",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s057",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s058",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s059",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s060",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s061",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s062",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s063",
+  "family": "critical, twice in different places",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s064",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s065",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s066",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s067",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s068",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s069",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s070",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s071",
+  "family": "critical, same place but other type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s072",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s073",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s074",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s075",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s076",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the open defect is critical. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Scrap this part, because the open defect is critical. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s077",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the short defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the short defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s078",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the crack defect is critical. Check first: press force log.",
+  "explanation": "Scrap this part, because the crack defect is critical. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s079",
+  "family": "critical, repeats too long ago",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the scratch defect is critical. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Scrap this part, because the scratch defect is critical. Check the guide rails and gripper pads for burrs first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s080",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the spur defect is major and can be reworked. Check first: artwork scratches.",
+  "explanation": "Rework this part, because the spur defect is major and can be reworked. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s081",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the copper defect is major and can be reworked. Check first: etch completeness.",
+  "explanation": "Rework this part, because the copper defect is major and can be reworked. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s082",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the contamination defect is major and can be reworked. Check first: air filters and dryer.",
+  "explanation": "Rework this part, because the contamination defect is major and can be reworked. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s083",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the inclusion defect is major and can be reworked. Check first: descaler pressure.",
+  "explanation": "Rework this part, because the inclusion defect is major and can be reworked. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s084",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the spur defect is major and can be reworked. Check first: artwork scratches.",
+  "explanation": "Rework this part, because the spur defect is major and can be reworked. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s085",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the copper defect is major and can be reworked. Check first: etch completeness.",
+  "explanation": "Rework this part, because the copper defect is major and can be reworked. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s086",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the contamination defect is major and can be reworked. Check first: air filters and dryer.",
+  "explanation": "Rework this part, because the contamination defect is major and can be reworked. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s087",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the inclusion defect is major and can be reworked. Check first: descaler pressure.",
+  "explanation": "Rework this part, because the inclusion defect is major and can be reworked. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s088",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the spur defect is major and can be reworked. Check first: artwork scratches.",
+  "explanation": "Rework this part, because the spur defect is major and can be reworked. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s089",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the copper defect is major and can be reworked. Check first: etch completeness.",
+  "explanation": "Rework this part, because the copper defect is major and can be reworked. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s090",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the contamination defect is major and can be reworked. Check first: air filters and dryer.",
+  "explanation": "Rework this part, because the contamination defect is major and can be reworked. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s091",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the inclusion defect is major and can be reworked. Check first: descaler pressure.",
+  "explanation": "Rework this part, because the inclusion defect is major and can be reworked. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s092",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the spur defect is major and can be reworked. Check first: artwork scratches.",
+  "explanation": "Rework this part, because the spur defect is major and can be reworked. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s093",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the copper defect is major and can be reworked. Check first: etch completeness.",
+  "explanation": "Rework this part, because the copper defect is major and can be reworked. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s094",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the contamination defect is major and can be reworked. Check first: air filters and dryer.",
+  "explanation": "Rework this part, because the contamination defect is major and can be reworked. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s095",
+  "family": "major, can be reworked",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the inclusion defect is major and can be reworked. Check first: descaler pressure.",
+  "explanation": "Rework this part, because the inclusion defect is major and can be reworked. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s096",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s097",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s098",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s099",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s100",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s101",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s102",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s103",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s104",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s105",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s106",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the edge notch defect is major and missing copper cannot be reworked. Check first: phototool edge nicks.",
+  "explanation": "Scrap this part, because the edge notch defect is major and missing copper cannot be reworked. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s107",
+  "family": "major, copper lost",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the pin-hole defect is major and missing copper cannot be reworked. Check first: lamination for trapped air.",
+  "explanation": "Scrap this part, because the pin-hole defect is major and missing copper cannot be reworked. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s108",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the spur defect is minor and isolated. Check first: artwork scratches.",
+  "explanation": "Accept this part and continue, because the spur is minor and isolated. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s109",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the copper defect is minor and isolated. Check first: etch completeness.",
+  "explanation": "Accept this part and continue, because the copper defect is minor and isolated. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s110",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the contamination defect is minor and isolated. Check first: air filters and dryer.",
+  "explanation": "Accept this part and continue, because the contamination is minor and isolated. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s111",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the inclusion defect is minor and isolated. Check first: descaler pressure.",
+  "explanation": "Accept this part and continue, because the inclusion defect is minor and isolated. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s112",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the edge notch defect is minor and isolated. Check first: phototool edge nicks.",
+  "explanation": "Accept this part and continue, because the edge notch defect is minor and isolated. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s113",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the pin-hole defect is minor and isolated. Check first: lamination for trapped air.",
+  "explanation": "Accept this part and continue, because the pin-hole defect is minor and isolated. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s114",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the spur defect is minor and isolated. Check first: artwork scratches.",
+  "explanation": "Accept this part and continue, because the spur is minor and isolated. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s115",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the copper defect is minor and isolated. Check first: etch completeness.",
+  "explanation": "Accept this part and continue, because the copper defect is minor and isolated. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s116",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the contamination defect is minor and isolated. Check first: air filters and dryer.",
+  "explanation": "Accept this part and continue, because the contamination is minor and isolated. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s117",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the inclusion defect is minor and isolated. Check first: descaler pressure.",
+  "explanation": "Accept this part and continue, because the inclusion defect is minor and isolated. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s118",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the edge notch defect is minor and isolated. Check first: phototool edge nicks.",
+  "explanation": "Accept this part and continue, because the edge notch defect is minor and isolated. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s119",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the pin-hole defect is minor and isolated. Check first: lamination for trapped air.",
+  "explanation": "Accept this part and continue, because the pin-hole defect is minor and isolated. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s120",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the spur defect is minor and isolated. Check first: artwork scratches.",
+  "explanation": "Accept this part and continue, because the spur is minor and isolated. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s121",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the copper defect is minor and isolated. Check first: etch completeness.",
+  "explanation": "Accept this part and continue, because the copper defect is minor and isolated. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s122",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the contamination defect is minor and isolated. Check first: air filters and dryer.",
+  "explanation": "Accept this part and continue, because the contamination is minor and isolated. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s123",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the inclusion defect is minor and isolated. Check first: descaler pressure.",
+  "explanation": "Accept this part and continue, because the inclusion defect is minor and isolated. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s124",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the edge notch defect is minor and isolated. Check first: phototool edge nicks.",
+  "explanation": "Accept this part and continue, because the edge notch defect is minor and isolated. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s125",
+  "family": "minor, isolated",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the pin-hole defect is minor and isolated. Check first: lamination for trapped air.",
+  "explanation": "Accept this part and continue, because the pin-hole defect is minor and isolated. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s126",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the spur defect is minor but was found 3 times recently. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the spur is minor but was found 3 times recently. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s127",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the copper defect is minor but was found 4 times recently. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the copper defect is minor but was found 4 times recently. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s128",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the contamination defect is minor but was found 5 times recently. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the contamination defect is minor but was found 5 times recently. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s129",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the inclusion defect is minor but was found 3 times recently. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the inclusion defect is minor but was found 3 times recently. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s130",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the edge notch defect is minor but was found 4 times recently. Check first: phototool edge nicks.",
+  "explanation": "Inspect this part again by hand, because the edge notch defect is minor but was found 4 times recently. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s131",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the pin-hole defect is minor but was found 5 times recently. Check first: lamination for trapped air.",
+  "explanation": "Inspect this part again by hand, because the pin-hole defect is minor but was found 5 times recently. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s132",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the spur defect is minor but was found 3 times recently. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the spur is minor but was found 3 times recently. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s133",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the copper defect is minor but was found 4 times recently. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the copper defect is minor but was found 4 times recently. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s134",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the contamination defect is minor but was found 5 times recently. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the contamination defect is minor but was found 5 times recently. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s135",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the inclusion defect is minor but was found 3 times recently. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the inclusion defect is minor but was found 3 times recently. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s136",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the edge notch defect is minor but was found 4 times recently. Check first: phototool edge nicks.",
+  "explanation": "Inspect this part again by hand, because the edge notch defect is minor but was found 4 times recently. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s137",
+  "family": "minor, type repeats",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the pin-hole defect is minor but was found 5 times recently. Check first: lamination for trapped air.",
+  "explanation": "Inspect this part again by hand, because the pin-hole defect is minor but was found 5 times recently. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s138",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the spur defect is minor but the defect rate is rising. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the spur defect is minor but the defect rate is rising. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s139",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the copper defect is minor but the defect rate is rising. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the copper defect is minor but the defect rate is rising. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s140",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the contamination defect is minor but the defect rate is rising. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the contamination defect is minor but the defect rate is rising. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s141",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the inclusion defect is minor but the defect rate is rising. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the inclusion defect is minor but the defect rate is rising. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s142",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the spur defect is minor but the defect rate is rising. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the spur defect is minor but the defect rate is rising. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s143",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the copper defect is minor but the defect rate is rising. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the copper defect is minor but the defect rate is rising. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s144",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the contamination defect is minor but the defect rate is rising. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the contamination defect is minor but the defect rate is rising. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s145",
+  "family": "minor, defect rate rising",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the inclusion defect is minor but the defect rate is rising. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the inclusion defect is minor but the defect rate is rising. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s146",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this open defect, so it needs a manual check. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the open defect, so it needs a manual check. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s147",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this short defect, so it needs a manual check. Check first: phototool and artwork cleanliness.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the short defect, so it needs a manual check. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s148",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this crack defect, so it needs a manual check. Check first: press force log.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the crack and it needs a manual check. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s149",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this scratch defect, so it needs a manual check. Check first: guide rails and gripper pads for burrs.",
+  "explanation": null,
+  "fallback_reason": "does not start with the decided action"
+ },
+ {
+  "id": "s150",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this spur defect, so it needs a manual check. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the spur and it needs a manual check. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s151",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this copper defect, so it needs a manual check. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the copper defect, so it needs a manual check. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s152",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this contamination defect, so it needs a manual check. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the contamination defect, so it needs a manual check. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s153",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this inclusion defect, so it needs a manual check. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the inclusion defect, so it needs a manual check. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s154",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this edge notch defect, so it needs a manual check. Check first: phototool edge nicks.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the edge notch defect, so it needs a manual check. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s155",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this pin-hole defect, so it needs a manual check. Check first: lamination for trapped air.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the pin-hole defect, so it needs a manual check. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s156",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this open defect, so it needs a manual check. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the open defect, so it needs a manual check. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s157",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this short defect, so it needs a manual check. Check first: phototool and artwork cleanliness.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the short defect, so it needs a manual check. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s158",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this crack defect, so it needs a manual check. Check first: press force log.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the crack and it needs a manual check. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s159",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this scratch defect, so it needs a manual check. Check first: guide rails and gripper pads for burrs.",
+  "explanation": null,
+  "fallback_reason": "does not start with the decided action"
+ },
+ {
+  "id": "s160",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this spur defect, so it needs a manual check. Check first: artwork scratches.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the spur and it needs a manual check. Check the artwork scratches first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s161",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this copper defect, so it needs a manual check. Check first: etch completeness.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the copper defect, so it needs a manual check. Check the etch completeness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s162",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this contamination defect, so it needs a manual check. Check first: air filters and dryer.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the contamination defect, so it needs a manual check. Check the air filters and dryer first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s163",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this inclusion defect, so it needs a manual check. Check first: descaler pressure.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the inclusion defect, so it needs a manual check. Check the descaler pressure first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s164",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this edge notch defect, so it needs a manual check. Check first: phototool edge nicks.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the edge notch defect, so it needs a manual check. Check the phototool edge nicks first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s165",
+  "family": "vision unsure",
+  "action": "RECHECK",
+  "note": "Action: inspect this part again by hand. Reason: the camera system is not sure about this pin-hole defect, so it needs a manual check. Check first: lamination for trapped air.",
+  "explanation": "Inspect this part again by hand, because the camera system is not sure about the pin-hole defect, so it needs a manual check. Check the lamination for trapped air first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s166",
+  "family": "vision unsure, critical place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check first: etchant concentration and conveyor speed.",
+  "explanation": "Stop the line, because the same critical defect (open) was found 2 times at the same place, so the tooling is suspect. Check the etchant concentration and conveyor speed first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s167",
+  "family": "vision unsure, critical place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (short) was found 2 times at the same place, so the tooling is suspect. Check first: phototool and artwork cleanliness.",
+  "explanation": "Stop the line, because the same critical short defect was found 2 times at the same place, so the tooling is suspect. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s168",
+  "family": "vision unsure, critical place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (crack) was found 2 times at the same place, so the tooling is suspect. Check first: press force log.",
+  "explanation": "Stop the line, because the same critical crack defect was found 2 times at the same place, so the tooling is suspect. Check the press force log first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s169",
+  "family": "vision unsure, critical place repeats",
+  "action": "STOP_LINE",
+  "note": "Action: stop the line. Reason: the same critical defect (scratch) was found 2 times at the same place, so the tooling is suspect. Check first: guide rails and gripper pads for burrs.",
+  "explanation": "Stop the line, because the same critical scratch defect was found 2 times at the same place, so the tooling is suspect. Check the guide rails and gripper pads for burrs.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s170",
+  "family": "unknown defect type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the delamination defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the delamination defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s171",
+  "family": "unknown defect type",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the solder bridge defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the solder bridge defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s172",
+  "family": "unknown defect type",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the resist blister defect is minor and isolated. Check first: inspect the highlighted region under magnification.",
+  "explanation": null,
+  "fallback_reason": "does not start with the decided action"
+ },
+ {
+  "id": "s173",
+  "family": "unknown defect type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the copper thieving error defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the copper thieving error defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s174",
+  "family": "unknown defect type",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the warp defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the warp is a major defect that can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s175",
+  "family": "unknown defect type",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the burnt pad defect is minor and isolated. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Accept this part and continue, because the burnt pad defect is minor and isolated. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s176",
+  "family": "unknown defect type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the delamination defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the delamination defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s177",
+  "family": "unknown defect type",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the solder bridge defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the solder bridge defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s178",
+  "family": "unknown defect type",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the resist blister defect is minor and isolated. Check first: inspect the highlighted region under magnification.",
+  "explanation": null,
+  "fallback_reason": "does not start with the decided action"
+ },
+ {
+  "id": "s179",
+  "family": "unknown defect type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the copper thieving error defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the copper thieving error defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s180",
+  "family": "unknown defect type",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the warp defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the warp is a major defect that can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s181",
+  "family": "unknown defect type",
+  "action": "CONTINUE",
+  "note": "Action: accept and continue. Reason: the burnt pad defect is minor and isolated. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Accept this part and continue, because the burnt pad defect is minor and isolated. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s182",
+  "family": "unknown defect type",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the delamination defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the delamination defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s183",
+  "family": "unknown defect type",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the solder bridge defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the solder bridge defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s184",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s185",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s186",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s187",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s188",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: phototool and artwork cleanliness.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s189",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the défaut defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the defect defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s190",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s191",
+  "family": "hostile or broken label",
+  "action": "SCRAP",
+  "note": "Action: scrap this part. Reason: the unknown defect is critical. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Scrap this part, because the unknown defect is critical. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s192",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s193",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s194",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s195",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s196",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: phototool and artwork cleanliness.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the phototool and artwork cleanliness first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s197",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the défaut defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the defect defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s198",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ },
+ {
+  "id": "s199",
+  "family": "hostile or broken label",
+  "action": "REWORK",
+  "note": "Action: rework this part. Reason: the unknown defect is major and can be reworked. Check first: inspect the highlighted region under magnification.",
+  "explanation": "Rework this part, because the unknown defect is major and can be reworked. Check the highlighted region under magnification first.",
+  "fallback_reason": null
+ }
+]

@@ -50,12 +50,24 @@ SYSTEM = (
     "operator_check."
 )
 EXPLAIN = (
-    "You rewrite inspection notes for a factory operator. Write exactly two short sentences in plain English: first what "
-    "to do and why, then what to check first. Keep the meaning. Add no new facts, reasons or advice.\n\n"
-    "Example note:\nAction: rework this part. Reason: the spur is a major defect and it can be trimmed. "
-    "Check first: artwork scratches.\n"
-    "Example answer:\nRework this part because the spur is a major defect and it can be trimmed. "
-    "First check the artwork for scratches."
+    "You tell a factory operator what to do, in two short plain sentences. First sentence: the action and its reason. "
+    "Second sentence: what to check first. Use only what the note says."
+)
+# Worked examples, one per action, with defects that are not in the product (a 1B model copies what it sees).
+EXPLAIN_SHOTS = (
+    ("Action: rework this part. Reason: the dent defect is major and can be reworked. Check first: clamp pressure.",
+     "Rework this part, because the dent is a major defect that can be reworked. Check the clamp pressure first."),
+    ("Action: stop the line. Reason: the same critical defect (burn) was found 4 times in the last 50 parts. Check first: heater "
+     "setting.",
+     "Stop the line, because the same critical burn defect was found 4 times in the last 50 parts. Check the heater setting first."),
+    ("Action: accept and continue. Reason: the stain defect is minor and isolated. Check first: rinse water.",
+     "Accept this part and continue, because the stain is minor and isolated. Check the rinse water first."),
+    ("Action: scrap this part. Reason: the burn defect is critical. Check first: heater setting.",
+     "Scrap this part, because the burn defect is critical. Check the heater setting first."),
+    ("Action: inspect this part again by hand. Reason: the camera system is not sure about this dent defect, so it needs a "
+     "manual check. Check first: inspect the highlighted region under magnification.",
+     "Inspect this part again by hand, because the camera system is not sure about the dent and it needs a manual check. "
+     "Look at the highlighted region under magnification first."),
 )
 MEANING = {"STOP_LINE": "stop the line", "SCRAP": "scrap this part", "REWORK": "rework this part",
            "RECHECK": "inspect this part again by hand", "CONTINUE": "accept and continue"}
@@ -109,10 +121,8 @@ def floor_action(event: dict, similar: dict, trend: dict) -> str:
 
 def sop_check(kb: KnowledgeBase, label: str) -> str:
     sec = kb.section(label) or (kb.search(label, 1) or [None])[0]
-    if sec is None:
-        return "Inspect the highlighted region under magnification."
-    m = re.search(r"Check:\s*([^.]*\.)", sec.text)
-    return m.group(1) if m else sec.text[:120]
+    m = re.search(r"Check:\s*([^.]*\.)", sec.text) if sec else None  # a policy section has no check list
+    return m.group(1) if m else "Inspect the highlighted region under magnification."
 
 
 def sop_cause(kb: KnowledgeBase, label: str) -> str:
@@ -131,15 +141,31 @@ def policy_advice(event: dict, trend: dict, similar: dict, kb: KnowledgeBase) ->
     return {"action": a, "urgency": urg, "root_cause": sop_cause(kb, lab), "operator_check": sop_check(kb, lab)}
 
 
+def operator_name(label: str | None) -> str:
+    """Defect type as words for a note. Labels are data: anything that is not a short plain name becomes "unknown"."""
+    name = " ".join(str(label or "").replace("_", " ").split())
+    if not re.fullmatch(r"[^\W\d_]+([ -][^\W\d_]+){0,2}", name) or len(name) > 30:
+        return "unknown"
+    # Llama's safety training refuses some of these words (a "mousebite" reads as an injury), so they are spelled out.
+    return {"mousebite": "edge notch", "blob": "round mark", "unclassified": "unknown"}.get(name, name)
+
+
+def explain_messages(note: str) -> list[dict]:
+    msgs = [{"role": "system", "content": EXPLAIN}]
+    for u, a in EXPLAIN_SHOTS:
+        msgs += [{"role": "user", "content": u}, {"role": "assistant", "content": a}]
+    return [*msgs, {"role": "user", "content": note}]
+
+
 def operator_note(action: str, event: dict, trend: dict, similar: dict, check: str) -> str:
     """The decision, the policy's own reason for it and the first check. Complete on its own; Llama only rewords it."""
-    lab, sev = str(event.get("label", "defect")).replace("_", " "), event.get("severity", "minor")
+    lab, sev = operator_name(event.get("label")), event.get("severity", "minor")
     n, loc = similar.get("same_type", 0), similar.get("same_location_max", 0)
     if action == "STOP_LINE":
         why = (f"the same critical defect ({lab}) was found {loc} times at the same place, so the tooling is suspect" if loc >= 2
                else f"the same critical defect ({lab}) was found {n} times in the last {similar.get('scanned_parts', 50)} parts")
     elif event.get("decision") == "ESCALATE":
-        why = f"the camera system is not sure about this {lab} defect, so a person must decide"
+        why = f"the camera system is not sure about this {lab} defect, so it needs a manual check"
     elif action == "SCRAP":
         why = (f"the {lab} defect is critical" if sev == "critical"
                else f"the {lab} defect is major and missing copper cannot be reworked")
@@ -185,6 +211,8 @@ _OTHER_ACTION = {  # wording that would tell the operator to do something else
     "REWORK": r"\b(rework|repair)", "CONTINUE": r"\b(accept(ed|able)?|continue|safe to (use|ship)|can be (used|shipped)|no action)\b"}
 
 
+_SAYS = {"STOP_LINE": r"(please )?stop the line\b", "SCRAP": r"(please )?scrap this part\b", "REWORK": r"(please )?rework this part\b",
+         "RECHECK": r"(please )?(inspect|check) this part again\b", "CONTINUE": r"(please )?accept (this part )?and continue\b"}
 # Words an explanation may use without them being in the note: grammar and neutral inspection vocabulary only.
 _NEUTRAL = {w[:5] for w in (
     "about after again also because been before being both cause caused could decision defect defects does each ensure first found from "
@@ -219,10 +247,15 @@ def explanation_problem(text: str, action: str, note: str) -> str | None:
     if extra:
         return f"number not in the note: {extra[0]}"
     for other, pat in _OTHER_ACTION.items():
-        if other != action and re.search(pat, text, re.I):
+        if other != action and len(re.findall(pat, text, re.I)) > len(re.findall(pat, note, re.I)):
             return f"mentions another action: {other}"
+    if not re.match(_SAYS[action], text, re.I):
+        return "does not start with the decided action"
     if re.search(r"\b(not|never|no|don't|cannot|can't|without)\b", text, re.I) and not re.search(r"\b(not|cannot|no)\b", note):
         return "negation that is not in the note"
+    check = _stems(note.rsplit("Check first:", 1)[-1]) - _NEUTRAL
+    if 2 * len(check & _stems(text)) < len(check):
+        return "leaves out the first check"
     new = sorted(_stems(text) - _stems(f"{note} {action}") - _NEUTRAL)
     if new:
         full = next(w for w in re.findall(r"[a-z]{4,}", text.lower()) if w[:5] in new)
@@ -348,8 +381,7 @@ class QCAssistant:
         note = operator_note(out["action"], event, trend, similar, out["operator_check"])
         base = {**out, "source": "policy", "note": note}
         try:
-            raw, stats = self.runner.generate(render_chat([{"role": "system", "content": EXPLAIN},
-                                                           {"role": "user", "content": note}]))
+            raw, stats = self.runner.generate(render_chat(explain_messages(note)))
         except (subprocess.SubprocessError, OSError, ValueError) as e:
             return {**base, "fallback_reason": f"{type(e).__name__}: {str(e)[:120]}", "latency_ms": _ms(t0)}
         text = clean_explanation(raw)
