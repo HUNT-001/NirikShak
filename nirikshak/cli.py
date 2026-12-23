@@ -1,6 +1,8 @@
 """nirikshak CLI.
 
   nirikshak run --source SRC [--serve 8000] [--save-dir out/] [--max N]
+  nirikshak golden --source SRC --sheets DIR      learn the good boards from camera photos of the A sheets
+  nirikshak run --source SRC --sheets DIR         inspect printed sheets with corner markers under a camera
   nirikshak calibrate --good DIR --defect DIR [--out calibration.json]
   nirikshak demo [--n 60]                 synthetic parts, no dataset needed
   nirikshak tune-llm [--mock] [--budget 12]
@@ -51,6 +53,64 @@ def _pairs(insp: Inspector, folder: str, limit: int | None):
             return
 
 
+def _sheets(insp: Inspector, a: argparse.Namespace, live):
+    """Camera photos of marked sheets -> (name, board image, problem, ms), one per placement for a live source."""
+    from .rectify import Rectifier, golden_path, outline, placements
+    rect, folder = Rectifier(), Path(a.source).is_dir()
+    ms: list[float] = [0.0]
+
+    def timed(photo):
+        t = time.perf_counter()
+        v = rect(photo)
+        ms[0] = (time.perf_counter() - t) * 1e3
+        return v
+
+    # A live camera is sampled a few times a second and may wait at an empty table for ever; --max counts judgements.
+    src = frames(a.source, a.max if folder else None, a.fps if folder or a.fps else 4.0)
+    views = ((timed(p), p, name) for name, p in src) if folder else (
+        (v, p, "") if ready else (v, p, None) for v, p, ready in placements(src, timed))
+    n = 0
+    for v, photo, name in views:
+        if name is None:
+            if live and photo is not None and not (v.img is not None and n):
+                live.set(cv2.imencode(".jpg", outline(photo, v))[1].tobytes())
+            continue
+        n += 1
+        gold = golden_path(a.sheets, v.board) if v.img is not None else None
+        insp.template = cv2.imread(str(gold), cv2.IMREAD_GRAYSCALE) if gold and gold.exists() else None
+        yield f"{v.name} {name or f'#{n}'}", v.img, v.problem, {"rectify": ms[0]}
+        if not folder and a.max is not None and n >= a.max:
+            return
+
+
+def cmd_golden(a: argparse.Namespace, cfg: Config) -> int:
+    from .rectify import Rectifier, golden_path, placements
+    out, folder = Path(a.sheets), Path(a.source).is_dir()
+    out.mkdir(parents=True, exist_ok=True)
+    rect, saved = Rectifier(), set()
+    src = frames(a.source, None, None if folder else 4.0)
+    views = ((rect(p), p, True) for _, p in src) if folder else placements(src, rect)
+    print("Show each A (good) sheet to the camera, one at a time. Ctrl+C when done.")
+    try:
+        for v, _, ready in views:
+            if not ready:
+                continue
+            if v.img is None:
+                print(f"{v.name}: not saved, {v.problem}")
+            elif v.sheet % 2:
+                print(f"{v.name}: not saved, this is the defective print")
+            else:
+                cv2.imwrite(str(golden_path(out, v.board)), v.img)
+                saved.add(v.board)
+                print(f"{v.name}: saved ({len(saved)} boards)", flush=True)
+                if a.boards and len(saved) >= a.boards:
+                    break
+    except KeyboardInterrupt:
+        pass
+    print(f"golden boards in {out}: {sorted(saved)}")
+    return len(saved)
+
+
 def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     insp = Inspector(cfg, advise=not a.no_advise)
     live = None
@@ -70,8 +130,14 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     stages: dict[str, list[float]] = {}
     rows: list[str] = []
     t0 = t_prev = time.perf_counter()
-    for name, img in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)):
-        res = insp.inspect(img, name)
+    sheets = getattr(a, "sheets", None)
+    waits = bool(sheets) and not Path(a.source).is_dir()  # paced by a person's hands: loop time and fps mean nothing
+    if sheets:
+        items = _sheets(insp, a, live)
+    else:
+        items = ((n, i, "", None) for n, i in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)))
+    for name, img, problem, pre in items:
+        res = insp.inspect(img, name, problem, pre)
         counts[res.decision] = counts.get(res.decision, 0) + 1
         lat.append(res.timings_ms["total"])
         if live or save:
@@ -110,6 +176,9 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
                    v for v in loop if v > 5 * pct(loop, 0.5)) / 1e3, 1),
                "stage_ms_p50": {k: pct(sorted(v), 0.5) for k, v in stages.items()},
                "fps": round(len(lat) / wall, 2) if lat else None}
+    if waits:
+        for k in ("loop_ms_p50", "loop_ms_p95", "loop_ms_max", "stalled", "stalled_s", "fps"):
+            summary.pop(k)
     if a.csv:
         Path(a.csv).write_text("t_s,frame,decision,inspect_ms,loop_ms\n" + "\n".join(rows) + "\n")
     print(json.dumps(summary))
@@ -223,6 +292,7 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run")
     r.add_argument("--source", required=True)
     r.add_argument("--pairs", action="store_true", help="source is a DeepPCB folder: *_test.jpg vs its *_temp.jpg golden")
+    r.add_argument("--sheets", help="folder with golden boards saved by `nirikshak golden`; the source shows marked sheets")
     r.add_argument("--serve", type=int, default=None)
     r.add_argument("--hold", action="store_true", help="keep dashboard up after the source ends")
     r.add_argument("--save-dir")
@@ -231,6 +301,11 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--csv", help="write one timing row per board")
     r.add_argument("--no-advise", action="store_true")
     r.add_argument("--quiet", action="store_true")
+
+    g = sub.add_parser("golden")
+    g.add_argument("--source", required=True, help="camera index, http snapshot URL, video, or a folder of photos")
+    g.add_argument("--sheets", required=True, help="folder to save the golden boards in")
+    g.add_argument("--boards", type=int, help="stop after this many boards")
 
     c = sub.add_parser("calibrate")
     c.add_argument("--good", required=True)
@@ -283,7 +358,8 @@ def main(argv: list[str] | None = None) -> None:
 
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
-    {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise, "ask": cmd_ask,
+    {"run": cmd_run, "golden": cmd_golden,
+     "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise, "ask": cmd_ask,
      "eval-advisor": cmd_eval_advisor, "bench": cmd_bench, "validate": cmd_validate}[a.cmd](a, cfg)
 
 

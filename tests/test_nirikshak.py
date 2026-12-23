@@ -28,7 +28,7 @@ from nirikshak.agent.knowledge import KnowledgeBase, TokenCounter
 from nirikshak.agent.runner import LlamaRunner, RunnerConfig, generated_text, parse_observer, render_chat, split_prefix
 from nirikshak.agent.tools import parse_tool_calls
 from nirikshak.bench import auroc, detection_scores
-from nirikshak.gate import PASS, REJECT, fit
+from nirikshak.gate import ESCALATE, PASS, REJECT, fit
 from nirikshak.llm_tune import grid_size, mock_evaluator, search
 from nirikshak.localize import localize
 from nirikshak.pipeline import Config, Inspector
@@ -461,3 +461,88 @@ def test_worst_defect_decides_the_advice(tmp_path, monkeypatch):
     row = Store(cfg.db).recent(1)[0]
     assert (r.regions[0].label, row["top_label"], row["top_severity"]) == ("short", "short", "critical")
     assert row["advice"]["action"] == "SCRAP" and any(x["label"] == "short" for x in row["regions"])
+
+
+def _sheet_photo(sheet, tilt=0.0, seed=0, board=None):
+    """A marked sheet seen at an angle, unevenly lit."""
+    from nirikshak.rectify import SIZE, dictionary, marker_layout
+    if board is None:
+        board = np.full((SIZE, SIZE), 255, np.uint8)
+        for i in range(60, 600, 60):
+            cv2.line(board, (40, i), (600, i), 0, 14)
+    off, page = 150, np.full((SIZE + 300, SIZE + 300), 255, np.uint8)
+    page[off:off + SIZE, off:off + SIZE] = board
+    for c, q in enumerate(marker_layout()):
+        x, y = np.round(q[0]).astype(int) + off
+        m = int(round(q[1][0] - q[0][0]))
+        page[y:y + m, x:x + m] = cv2.aruco.generateImageMarker(dictionary(), 4 * sheet + c, m)
+    n = page.shape[0]
+    a = np.float32([[0, 0], [n, 0], [n, n], [0, n]])
+    H = cv2.getPerspectiveTransform(a, np.float32([[60 + tilt, 40], [1400 - tilt, 60], [1380, 1400], [40, 1380]]))
+    ph = cv2.warpPerspective(page, H, (1440, 1440), borderValue=120).astype(np.float32)
+    ph = ph * np.linspace(0.5, 0.95, 1440, dtype=np.float32)
+    return np.clip(ph + np.random.default_rng(seed).normal(0, 2, ph.shape), 0, 255).astype(np.uint8), board
+
+
+def test_sheet_is_straightened_and_its_board_recognised():
+    from nirikshak.rectify import Rectifier
+    photo, board = _sheet_photo(5, tilt=120)
+    v = Rectifier()(photo)
+    assert (v.sheet, v.board, v.name, v.problem) == (5, 2, "board2B", "")
+    assert np.mean((v.img < 128) != (board < 128)) < 0.02          # right place, light evened out
+    turned = Rectifier()(cv2.rotate(photo, cv2.ROTATE_180))
+    assert np.mean((turned.img < 128) != (board < 128)) < 0.02     # upside down makes no difference
+
+
+def test_unusable_sheet_photos_are_named_not_judged(tmp_path):
+    from nirikshak.rectify import Rectifier
+    rect = Rectifier()
+    photo, _ = _sheet_photo(0)
+    cut = photo.copy()
+    cut[:350] = 120                 # both top markers gone
+    assert "2 of 4 corner markers" in rect(cut).problem
+    one = photo.copy()
+    one[:350, :240] = 120           # one marker covered, the board still in view
+    assert not rect(one).problem
+    M = cv2.getRotationMatrix2D((720, 720), 45, 0.7)
+    turned = cv2.warpAffine(photo, M, (1440, 1440), borderValue=120)
+    assert any("outside" in rect(turned[:, x:]).problem for x in range(200, 500, 30))   # one board corner cut off
+    assert "focus" in rect(cv2.GaussianBlur(photo, (0, 0), 4.5)).problem
+    assert rect(np.full((800, 800), 200, np.uint8)).sheet is None
+    assert rect(None).problem
+    insp = Inspector(Config(db=str(tmp_path / "i.db")), advise=False)
+    r = insp.inspect(None, "x", problem="out of focus or moving", pre_ms={"rectify": 40.0})
+    assert (r.decision, r.reason) == (ESCALATE, "out of focus or moving") and r.timings_ms["total"] >= 40
+
+
+def test_one_judgement_per_placement():
+    from nirikshak.rectify import placements
+    a, b = _sheet_photo(0)[0], _sheet_photo(2, tilt=60)[0]
+    empty = np.full((1440, 1440), 180, np.uint8)
+    cut = a.copy()
+    cut[:350] = 120                 # both top markers gone
+    seq = [empty, a, a, a, a, empty, a, a, b, b, b, empty, *[cut] * 7]
+    got = [(i, v.name, bool(v.problem)) for i, (v, _, ready) in enumerate(placements(((str(i), f) for i, f in enumerate(seq)))) if ready]
+    assert got == [(2, "board0A", False), (7, "board0A", False), (9, "board1A", False), (16, "board0A", True)]
+
+
+def test_golden_then_run_from_photos(tmp_path):
+    good, board = _sheet_photo(0, tilt=20)
+    bad_board = board.copy()
+    cv2.rectangle(bad_board, (300, 170), (312, 190), 255, -1)      # a cut track
+    (tmp_path / "g").mkdir()
+    (tmp_path / "line").mkdir()
+    cv2.imwrite(str(tmp_path / "g/0.png"), good)
+    cv2.imwrite(str(tmp_path / "g/1.png"), _sheet_photo(1, board=bad_board)[0])   # defective print must not become golden
+    cv2.imwrite(str(tmp_path / "line/0.png"), _sheet_photo(0, tilt=70, seed=3)[0])
+    cv2.imwrite(str(tmp_path / "line/1.png"), _sheet_photo(1, tilt=70, seed=4, board=bad_board)[0])
+    cv2.imwrite(str(tmp_path / "line/2.png"), _sheet_photo(6)[0])                  # a board nobody has taught
+    from nirikshak.cli import main
+    cfg = tmp_path / "c.toml"
+    cfg.write_text(f'db = "{(tmp_path / "i.db").as_posix()}"\n[product]\nref_model = "models/deeppcb_ref"\n')
+    main(["golden", "--source", str(tmp_path / "g"), "--sheets", str(tmp_path / "gold")])
+    assert [p.name for p in (tmp_path / "gold").iterdir()] == ["board0.png"]
+    main(["--config", str(cfg), "run", "--source", str(tmp_path / "line"), "--sheets", str(tmp_path / "gold"), "--no-advise"])
+    rows = Store(str(tmp_path / "i.db")).recent(9)[::-1]
+    assert [(r["frame"].split()[0], r["decision"]) for r in rows] == [("board0A", PASS), ("board0B", REJECT), ("board3A", ESCALATE)]
+    assert rows[1]["top_label"] == "open"

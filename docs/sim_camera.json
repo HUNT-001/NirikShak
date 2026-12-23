@@ -1,0 +1,104 @@
+{
+ "steady rig, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 235,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "tilted 15 deg, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 235,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "tilted 30 deg, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 234,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "strong side light, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 236,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "strong lens distortion, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 235,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "slightly out of focus, 1080p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 232,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "clearly out of focus, 1080p": {
+  "good": {
+   "ESCALATE": 24
+  },
+  "defective": {
+   "ESCALATE": 24
+  },
+  "defects_found": 0,
+  "defects_total": 0,
+  "reasons": {
+   "out of focus or moving": 47,
+   "only 2 of 4 corner markers visible": 1
+  }
+ },
+ "720p": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 235,
+  "defects_total": 236,
+  "reasons": {}
+ },
+ "steady rig, 12 MP": {
+  "good": {
+   "PASS": 24
+  },
+  "defective": {
+   "REJECT": 24
+  },
+  "defects_found": 234,
+  "defects_total": 236,
+  "reasons": {}
+ }
+}

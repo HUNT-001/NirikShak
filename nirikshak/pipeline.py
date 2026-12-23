@@ -128,10 +128,13 @@ class Inspector:
         decision = REJECT if top >= p.reject_conf else ESCALATE if top >= p.escalate_conf else PASS
         return decision, top, top, regions, info
 
-    def inspect(self, img: np.ndarray, frame: str = "") -> Result:
-        t0 = time.perf_counter()
-        stages, why = {}, ""
-        if img is None or not img.size:
+    def inspect(self, img: np.ndarray | None, frame: str = "", problem: str = "", pre_ms: dict | None = None) -> Result:
+        """`problem`: the camera step already found the photo unusable. `pre_ms`: time spent there, added to the total."""
+        t0 = time.perf_counter() - sum((pre_ms or {}).values()) / 1e3
+        stages, why = {}, problem
+        if why:
+            pass
+        elif img is None or not img.size:
             why = "image could not be read"
         elif self.template is None and self.ref_model is not None:
             why = "no golden image for this board"
@@ -155,7 +158,7 @@ class Inspector:
         # The worst defect decides the advice, the log label and what is kept, not the one the model is surest about.
         # The sort is stable, so equal severities stay ordered by confidence.
         regions.sort(key=lambda r: ("critical", "major", "minor").index(r.severity))
-        timings = {**{k: round(v, 1) for k, v in stages.items()}, "total": round((time.perf_counter() - t0) * 1e3, 1)}
+        timings = {**{k: round(v, 1) for k, v in {**(pre_ms or {}), **stages}.items()}, "total": round((time.perf_counter() - t0) * 1e3, 1)}
         res = Result(frame, decision, score, p, mode, regions, timings, reason=why)
         res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),
                                     mode=mode, regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
