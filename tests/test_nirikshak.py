@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from anvil.objective import Objective
-from nirikshak.agent.assistant import Advisor, AssistantConfig, QCAssistant, explanation_problem, extract_json, guard
+from nirikshak.agent.assistant import Advisor, AssistantConfig, QCAssistant, clean_explanation, explanation_problem, extract_json, guard
 from nirikshak.agent.context import ContextBuilder, Section
 from nirikshak.agent.evaluate import build_store, evaluate, load_cases
 from nirikshak.agent.knowledge import KnowledgeBase, TokenCounter
@@ -311,20 +311,33 @@ def test_resident_server_timeout_never_leaks_a_late_reply(tmp_path):
 def test_explain_keeps_policy_action_and_rejects_ungrounded_text(tmp_path):
     cases, r = {c["id"]: c for c in load_cases(ROOT / "data/golden_advice.jsonl")}, _server(tmp_path)
     good = QCAssistant(build_store(cases["crit_single_open"]), r).advise(cases["crit_single_open"]["event"])
-    assert (good["action"], good["source"]) == ("SCRAP", "llama-executorch/llm_explain") and good["explanation"]
+    assert (good["action"], good["source"]) == ("SCRAP", "llama-executorch/llm_explain")
+    assert good["explanation"].startswith("Scrap this part because")  # preamble removed
     bad = QCAssistant(build_store(cases["crit_repeat_loc_open"]), r).advise(cases["crit_repeat_loc_open"]["event"])
     assert (bad["action"], bad["source"]) == ("STOP_LINE", "policy")
     assert "97" in bad["fallback_reason"] and "explanation" not in bad and bad["rejected_text"]
     r.close()
 
 
+NOTE = ("Action: scrap this part. Reason: the open defect is critical. "
+        "Check first: etchant concentration and conveyor speed.")
+
+
 @pytest.mark.parametrize("text,ok", [
-    ("The part is scrapped because the copper track is open. Check the etch bath first.", True),
-    ("The part has an open track but you can continue the line safely. Check the etch bath.", False),
-    ("The part is scrapped, or you may rework it later today. Check the etch bath.", False),
-    ("The part is scrapped because 12 tracks are open. Check the etch bath first.", False),
-    ("The part is scrapped because the copper", False),
-    ("<=20 words, concrete and short, about the etch bath and more.", False),
+    ("Scrap this part because the open defect is critical. First check the etchant concentration and conveyor speed.", True),
+    ("The open defect is critical but you can continue. First check the etchant concentration.", False),
+    ("Scrap this part or rework it because the defect is critical. First check the etchant concentration.", False),
+    ("Scrap this part because 12 open defects are critical. First check the etchant concentration.", False),
+    ("Do not scrap this part because the open defect is critical. First check the etchant concentration.", False),
+    # real Llama 3.2 1B output from the phone, 23 Dec 2026: fluent, and invented
+    ("The decision to scrap was made to prevent further damage to the aircraft, which is a critical safety concern.", False),
+    ("The decision to scrap the current design was made to ensure the quality of the new design.", False),
+    ("", False),
 ])
 def test_explanation_filter(text, ok):
-    assert (explanation_problem(text, "SCRAP", "Decision: SCRAP (scrap this part). Defect: open, severity critical.") is None) == ok
+    assert (explanation_problem(text, "SCRAP", NOTE) is None) == ok
+
+
+def test_clean_explanation():
+    t = "Here are two short sentences explaining the decision: A is bad. A is bad. Check B. Then C. And a cut off"
+    assert clean_explanation(t) == "A is bad. Check B."

@@ -17,13 +17,11 @@ while line := i.readline():
     if "HANG" in suffix:
         time.sleep(30)
     if "scrap this part" in suffix:
-        text = "This part is scrapped because a critical defect was found and cannot be repaired. Check the etching line first."
+        text = "Here are two short sentences: Scrap this part because the open defect is critical. First check the etchant concentration."
     elif "stop the line" in suffix:
         text = "We must stop the line because the same defect keeps coming back 97 times. Check the etch line."  # invented number
     else:
         text = f"call {calls} é"
-    if "scrapped" in text:
-        text = text.replace(" and cannot be repaired", "")
     body = (text + "<|eot_id|>").encode()
     st = {"prompt_tokens": len(suffix) // 4, "generated_tokens": 20, "model_load_start_ms": 0, "model_load_end_ms": 0,
           "inference_start_ms": 100, "prompt_eval_end_ms": 1100, "first_token_ms": 1100, "inference_end_ms": 3000,

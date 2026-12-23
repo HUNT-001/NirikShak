@@ -12,8 +12,9 @@ Per REJECT / ESCALATE event:
 Any failure falls back to the deterministic policy engine, labelled as such.
 
 `llm_explain` (the default) uses the model differently: the policy engine decides the action, urgency and checks, and
-Llama only writes the explanation for the operator. The explanation is shown only if it passes `explanation_problem`
-(no other action, no number that is not in the facts); otherwise the operator sees the procedure text.
+Llama only rewords the policy's reason for the operator (asked for its own reasons, a 1B model invents them). The text is
+shown only if it passes `explanation_problem`: no other action, no number and no idea that is not in the note. Otherwise the
+operator sees the note itself.
 
 Variants (for evaluation against baselines): rules | policy | llm_bare | llm_context | llm_agent | llm_explain.
 """
@@ -49,9 +50,12 @@ SYSTEM = (
     "operator_check."
 )
 EXPLAIN = (
-    "You explain quality-control decisions to a factory operator in simple English. The decision is final: never change it "
-    "or suggest another one. Write two short sentences: why this decision was made, and what to check first. Use only the "
-    "facts given. No lists, no headings."
+    "You rewrite inspection notes for a factory operator. Write exactly two short sentences in plain English: first what "
+    "to do and why, then what to check first. Keep the meaning. Add no new facts, reasons or advice.\n\n"
+    "Example note:\nAction: rework this part. Reason: the spur is a major defect and it can be trimmed. "
+    "Check first: artwork scratches.\n"
+    "Example answer:\nRework this part because the spur is a major defect and it can be trimmed. "
+    "First check the artwork for scratches."
 )
 MEANING = {"STOP_LINE": "stop the line", "SCRAP": "scrap this part", "REWORK": "rework this part",
            "RECHECK": "inspect this part again by hand", "CONTINUE": "accept and continue"}
@@ -127,6 +131,29 @@ def policy_advice(event: dict, trend: dict, similar: dict, kb: KnowledgeBase) ->
     return {"action": a, "urgency": urg, "root_cause": sop_cause(kb, lab), "operator_check": sop_check(kb, lab)}
 
 
+def operator_note(action: str, event: dict, trend: dict, similar: dict, check: str) -> str:
+    """The decision, the policy's own reason for it and the first check. Complete on its own; Llama only rewords it."""
+    lab, sev = str(event.get("label", "defect")).replace("_", " "), event.get("severity", "minor")
+    n, loc = similar.get("same_type", 0), similar.get("same_location_max", 0)
+    if action == "STOP_LINE":
+        why = (f"the same critical defect ({lab}) was found {loc} times at the same place, so the tooling is suspect" if loc >= 2
+               else f"the same critical defect ({lab}) was found {n} times in the last {similar.get('scanned_parts', 50)} parts")
+    elif event.get("decision") == "ESCALATE":
+        why = f"the camera system is not sure about this {lab} defect, so a person must decide"
+    elif action == "SCRAP":
+        why = (f"the {lab} defect is critical" if sev == "critical"
+               else f"the {lab} defect is major and missing copper cannot be reworked")
+    elif action == "REWORK":
+        why = f"the {lab} defect is major and can be reworked"
+    elif action == "RECHECK":
+        why = (f"the {lab} defect is minor but was found {n} times recently" if n >= 3
+               else f"the {lab} defect is minor but the defect rate is rising")
+    else:
+        why = f"the {lab} defect is minor and isolated"
+    first = re.split(r",\s*", check.strip().rstrip("."))[0]
+    return f"Action: {MEANING[action]}. Reason: {why}. Check first: {first[:1].lower() + first[1:]}."
+
+
 def guard(advice: dict, event: dict, trend: dict, similar: dict) -> dict:
     a = advice["action"]
     floor = floor_action(event, similar, trend)
@@ -158,20 +185,48 @@ _OTHER_ACTION = {  # wording that would tell the operator to do something else
     "REWORK": r"\b(rework|repair)", "CONTINUE": r"\b(accept(ed|able)?|continue|safe to (use|ship)|can be (used|shipped)|no action)\b"}
 
 
-def explanation_problem(text: str, action: str, facts: str) -> str | None:
+# Words an explanation may use without them being in the note: grammar and neutral inspection vocabulary only.
+_NEUTRAL = {w[:5] for w in (
+    "about after again also because been before being both cause caused could decision defect defects does each ensure first found from "
+    "have here inspect inspected inspection into issue likely look made make making must need needs next once only operator "
+    "part parts please problem reason same should since some start such that their them then there these they this those "
+    "time times type under until using verify very were what when where which while will with your check checking checked "
+    "occurred occurs happened seen detected due board one two three four five").split()}
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower())}
+
+
+def clean_explanation(text: str) -> str:
+    """Drop a preamble such as "Here are two short sentences:", repeats, and everything after the second sentence."""
+    text = re.sub(r"^\s*(here (are|is)|sure)\b[^:]{0,80}:\s*", "", " ".join(text.split()), flags=re.I)
+    out: list[str] = []
+    for sent in re.findall(r"[^.!?]+[.!?](?=\s|$)", text):
+        if sent.strip() not in out:
+            out.append(sent.strip())
+    return " ".join(out[:2])
+
+
+def explanation_problem(text: str, action: str, note: str) -> str | None:
     """Why this explanation must not be shown, or None. Deliberately strict: rejecting a good one only costs wording."""
-    words = text.split()
-    if not 6 <= len(words) <= 70 or text[-1] not in ".!":
+    if not 6 <= len(text.split()) <= 60:
         return "too short, too long or cut off"
-    if "<" in text or "{" in text or "|" in text:
+    if re.search(r"[<>{}|]", text):
         return "format text copied from the prompt"
-    allowed = set(re.findall(r"\d+(?:\.\d+)?", facts))
+    allowed = set(re.findall(r"\d+(?:\.\d+)?", note))
     extra = [n for n in re.findall(r"\d+(?:\.\d+)?", text) if n not in allowed]
     if extra:
-        return f"number not in the facts: {extra[0]}"
+        return f"number not in the note: {extra[0]}"
     for other, pat in _OTHER_ACTION.items():
         if other != action and re.search(pat, text, re.I):
             return f"mentions another action: {other}"
+    if re.search(r"\b(not|never|no|don't|cannot|can't|without)\b", text, re.I) and not re.search(r"\b(not|cannot|no)\b", note):
+        return "negation that is not in the note"
+    new = sorted(_stems(text) - _stems(f"{note} {action}") - _NEUTRAL)
+    if new:
+        full = next(w for w in re.findall(r"[a-z]{4,}", text.lower()) if w[:5] in new)
+        return f"idea not in the note: {full}"
     return None
 
 
@@ -290,28 +345,18 @@ class QCAssistant:
 
     def _explain(self, event: dict, trend: dict, similar: dict, t0: float) -> dict:
         out = policy_advice(event, trend, similar, self.kb)
-        n = similar.get("same_type", 0)
-        why = [f"Decision: {out['action']} ({MEANING[out['action']]}).",
-               f"Defect: {event.get('label')}, severity {event.get('severity')}."]
-        if event.get("decision") == "ESCALATE":
-            why.append("The camera system is not sure, so a person must look.")
-        if n > 1:
-            why.append(f"Same defect type {n} times in the last {similar.get('scanned_parts', 50)} parts.")
-        if similar.get("same_location_max", 0) > 1:
-            why.append(f"{similar['same_location_max']} of them at the same place on the board.")
-        if rising(trend):
-            why.append("The defect rate is rising.")
-        facts = "\n".join([*why, f"Likely cause: {out['root_cause']}", f"First check: {out['operator_check']}"])
-        base = {**out, "source": "policy", "facts": facts}
+        note = operator_note(out["action"], event, trend, similar, out["operator_check"])
+        base = {**out, "source": "policy", "note": note}
         try:
-            text, stats = self.runner.generate(render_chat([{"role": "system", "content": EXPLAIN},
-                                                            {"role": "user", "content": facts}]))
+            raw, stats = self.runner.generate(render_chat([{"role": "system", "content": EXPLAIN},
+                                                           {"role": "user", "content": note}]))
         except (subprocess.SubprocessError, OSError, ValueError) as e:
             return {**base, "fallback_reason": f"{type(e).__name__}: {str(e)[:120]}", "latency_ms": _ms(t0)}
-        text = " ".join(text.split())
-        bad = explanation_problem(text, out["action"], facts)
+        text = clean_explanation(raw)
+        bad = explanation_problem(text, out["action"], note)
         if bad:
-            return {**base, "fallback_reason": bad, "rejected_text": text[:300], "stats": stats, "latency_ms": _ms(t0)}
+            return {**base, "fallback_reason": bad, "rejected_text": " ".join(raw.split())[:300], "stats": stats,
+                    "latency_ms": _ms(t0)}
         return {**base, "source": "llama-executorch/llm_explain", "explanation": text, "stats": stats, "latency_ms": _ms(t0)}
 
 
