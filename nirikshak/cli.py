@@ -5,6 +5,7 @@
   nirikshak demo [--n 60]                 synthetic parts, no dataset needed
   nirikshak tune-llm [--mock] [--budget 12]
   nirikshak advise --event '{...}'        one advisory call (tests the Llama runner)
+  nirikshak ask 'how many boards were rejected today?'
   nirikshak eval-advisor [--variants rules,policy,llm_bare,llm_context,llm_agent,llm_explain]
   nirikshak validate --root PCBData       per-class, unseen-board and bad-input report
   nirikshak bench deeppcb --root PCBData [--train]  |  bench mvtec --category DIR
@@ -54,9 +55,11 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     insp = Inspector(cfg, advise=not a.no_advise)
     live = None
     if a.serve:
+        from .agent.ask import LogAssistant
         from .server import LiveState, serve
         live = LiveState()
-        serve(insp.store, live, port=a.serve, trend_window=cfg.trend_window)
+        serve(insp.store, live, port=a.serve, trend_window=cfg.trend_window,
+              assistant=LogAssistant(insp.store, insp.advisor.a.runner if insp.advisor else None))
         print(f"dashboard: http://localhost:{a.serve}")
     save = Path(a.save_dir) if a.save_dir else None
     if save:
@@ -88,7 +91,10 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         t_prev = now
         rows.append(f"{now - t0:.2f},{name},{res.decision},{lat[-1]},{loop[-1]}")
     wall = time.perf_counter() - t0  # before waiting for the background advisor
-    insp.close()
+    if a.serve and a.hold and insp.advisor:
+        insp.advisor.drain()  # keep Llama loaded for questions on the dashboard
+    else:
+        insp.close()
     lat.sort()
     loop.sort()
 
@@ -161,6 +167,16 @@ def cmd_advise(a: argparse.Namespace, cfg: Config) -> None:
     asst = QCAssistant(Store(cfg.db if a.use_db else ":memory:"), LlamaRunner(cfg.runner),
                        cfg=AssistantConfig(variant=cfg.advisor_variant, max_tool_rounds=cfg.max_tool_rounds))
     print(json.dumps(asst.advise(json.loads(a.event)), indent=2))
+
+
+def cmd_ask(a: argparse.Namespace, cfg: Config) -> None:
+    from .agent.ask import LogAssistant
+    from .agent.runner import LlamaRunner
+    from .store import Store
+    runner = LlamaRunner(cfg.runner)
+    r = LogAssistant(Store(cfg.db), runner).ask(a.question)
+    runner.close()
+    print(json.dumps(r, indent=2) if a.json else r["answer"])
 
 
 def cmd_eval_advisor(a: argparse.Namespace, cfg: Config) -> None:
@@ -241,6 +257,10 @@ def main(argv: list[str] | None = None) -> None:
     v.add_argument("--event", required=True)
     v.add_argument("--use-db", action="store_true", help="use the line's inspection log for history")
 
+    q = sub.add_parser("ask")
+    q.add_argument("question")
+    q.add_argument("--json", action="store_true", help="also show how the question was understood")
+
     e = sub.add_parser("eval-advisor")
     e.add_argument("--variants", default="rules,policy,llm_bare,llm_context,llm_agent,llm_explain")
     e.add_argument("--golden", default="data/golden_advice.jsonl")
@@ -263,7 +283,7 @@ def main(argv: list[str] | None = None) -> None:
 
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
-    {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise,
+    {"run": cmd_run, "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise, "ask": cmd_ask,
      "eval-advisor": cmd_eval_advisor, "bench": cmd_bench, "validate": cmd_validate}[a.cmd](a, cfg)
 
 

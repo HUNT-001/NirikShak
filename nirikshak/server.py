@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .agent.ask import LogAssistant
 from .store import Store
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -43,6 +45,11 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 .act b{font-size:14px}.u{font-size:11px;padding:2px 7px;border-radius:5px;margin-left:6px;background:#26324d;color:var(--acc);font-weight:600;text-transform:uppercase}
 .act p{margin:5px 0 0;color:#c8d1e4}.act small{display:block;margin-top:5px;color:var(--mut)}
 .run{color:var(--mut);margin-top:8px;font-size:12.5px}.empty{color:var(--mut);padding:30px;text-align:center}
+.ask form{display:flex;gap:8px}.ask input{flex:1;min-width:0;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:#0e1524;color:var(--tx);font:inherit;font-size:16px}
+.ask button{padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:#26324d;color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.ask form button{background:#0369a1;border-color:#0369a1}.ask :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.qs{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.qs button{font-weight:500;font-size:12.5px;padding:7px 10px}
+#aa:not(:empty){margin-top:12px;padding:12px 13px;border-radius:9px;background:#0e1524;border:1px solid var(--line)}#aa button{margin-top:9px}
 @media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.kp{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <header><div class="logo">N</div><h1>Nirikshak<span>On-device industrial quality control · Arm SoC · Llama 3.2 1B</span></h1><div class="sp"></div>
@@ -53,6 +60,9 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 <section><div class="card"><div class="hd"><span>Line health</span><span id="lat"></span></div>
 <div class="bar" id="bar"></div><div class="lg"><u style="--c:var(--pass)">Pass</u><u style="--c:var(--rej)">Reject</u><u style="--c:var(--esc)">Escalate</u></div>
 <svg id="sp" viewBox="0 0 300 56" preserveAspectRatio="none"></svg></div>
+<div class="card ask" style="margin-top:16px"><div class="hd"><span>Ask about the inspections</span></div>
+<form id="af"><input id="aq" maxlength="160" placeholder="How many boards were rejected today?" aria-label="Question"><button>Ask</button></form>
+<div class="qs" id="qs"></div><div id="aa" aria-live="polite"></div></div>
 <div class="hd" style="margin:16px 4px 10px"><span>Defects and recommended actions</span></div><div id="ev"></div></section></main>
 <script>
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -75,6 +85,14 @@ async function tick(){try{
   return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label||(e.mode==='invalid'?'image not usable':'defect'))}</b>${e.top_severity?`<span class="chip">${esc(e.top_severity)}</span>`:''}<span class="fr">${esc(e.frame)} · ${e.latency_ms} ms</span></div>`+
   (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.explanation||a.note||a.root_cause)}</p>${a.explanation||a.note?`<small>Likely cause: ${esc(a.root_cause)}</small>`:''}<small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
 }catch(e){document.getElementById('st').textContent='offline'}}
+const aa=document.getElementById('aa'),aq=document.getElementById('aq');let an=0;
+async function ask(q){if(!q.trim())return;const n=++an;aq.value=q;aa.textContent='Looking…';
+ try{const r=await (await fetch('/api/ask?q='+encodeURIComponent(q))).json();if(n!==an)return;aa.textContent=r.answer;
+  if(r.did_you_mean){const b=document.createElement('button');b.textContent='Yes, ask that';b.onclick=()=>ask(r.did_you_mean);aa.append(document.createElement('br'),b)}
+ }catch(e){if(n===an)aa.textContent='No connection to the inspection system. Try again.'}}
+document.getElementById('af').onsubmit=e=>{e.preventDefault();ask(aq.value)};
+for(const q of ['Give me a summary of today','What is the most common defect?','Why was the last board rejected?','Is quality getting worse?']){
+ const b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);document.getElementById('qs').append(b)}
 setInterval(tick,1000);tick();
 </script></body></html>"""
 
@@ -94,7 +112,9 @@ class LiveState:
 
 
 def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000,
-          trend_window: int = 50) -> ThreadingHTTPServer:
+          trend_window: int = 50, assistant: LogAssistant | None = None) -> ThreadingHTTPServer:
+    assistant = assistant or LogAssistant(store)
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a) -> None:  # quiet
             pass
@@ -116,6 +136,9 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
             elif path == "/api/stats":
                 body = {"decisions": store.stats(), "trend": store.trend(trend_window)}
                 self._send(json.dumps(body).encode(), "application/json")
+            elif path == "/api/ask":
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q", [""])[0]
+                self._send(json.dumps(assistant.ask(q)).encode(), "application/json")
             elif path == "/frame.jpg" and live.get():
                 self._send(live.get(), "image/jpeg")
             else:

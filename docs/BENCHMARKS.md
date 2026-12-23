@@ -52,12 +52,31 @@ Per-type results, board groups never seen in training, and bad-photo tests are i
 | Policy engine, action correct | 200 of 200 (rule-table baseline: 84% correct, 16% unsafe) |
 | Llama explanation accepted by the filter, first run | 191 of 200 |
 | After fixing how odd labels are handled, which that run exposed | 196 of 200 |
+| **On the phone** (OnePlus N6, 23 Dec 2026): actions correct / explanations accepted | **200 of 200 / 198 of 200** |
+| On the phone: time per recommendation, median / p95 | **2.3 s / 3.3 s** (Phase 1: 18-39 s median) |
+| On the phone: time to first token / decode | 0.53 s / 13.9 tokens/s |
 | Swap test: explanation written for a different action accepted | 0 of 30,038 pairs |
 | Swap test: right action but another case's text accepted | 22 of 8,106 pairs |
 
 When a text is refused the operator sees the policy's own note, so every case still gets a correct instruction. What this does not show: the accepted texts are close rewordings (54 distinct sentences over 200 cases), and the pairs in the swap test are not independent. Two refusals are Llama's own safety training misreading a word ("I cannot provide guidance on manufacturing a defect").
 
-These runs used the phone's own model file on an x86 machine (ExecuTorch 1.6, 2 threads), so they measure wording, not speed. Texts: [advisor_explain_x86.json](advisor_explain_x86.json). Phone re-run pending.
+All rows except the phone ones used the phone's own model file on an x86 machine (ExecuTorch 1.6, 2 threads), so they measure wording, not speed. Texts: [advisor_explain_x86.json](advisor_explain_x86.json).
+
+### A bug the scenarios could not catch
+
+Both scenario sets start from one given defect. Real boards have several, and until 23 Dec 2026 the inspector passed on the defect it was most *confident* about, not the *worst* one. On the 497 rejected DeepPCB test boards, 277 got advice for a milder defect than their worst, and on 121 a critical defect was hidden behind a minor one (advice: accept and continue). PASS / REJECT decisions were not affected. This also applies to the Phase 1 demo. Fixed: the worst defect now decides the advice and the log label; `test_worst_defect_decides_the_advice` covers it. It was found by a full rehearsal, not by a test.
+
+### Questions about the log
+
+`nirikshak ask "..."` and the dashboard. 120 questions written by the author: 40 for tuning, 80 held back, with typos and Hindi-English mix. A reading counts as correct only if intent, defect type, result and period are all right.
+
+| Approach | Tuning set (40) | Held-back set (80), first run |
+|---|---|---|
+| Llama 3.2 1B fills in the query itself, best of 5 prompt formats | 16 | not run |
+| Keyword matcher | 35 | 49 correct, 5 wrong, 26 no answer |
+| Keyword matcher, then Llama rewrites what it cannot read | 39 | 56 correct, 10 wrong, 14 no answer |
+
+Llama rescued some questions but doubled the wrong readings ("kal" became "this week"). So its reading is only offered as "Did you mean ...?" and nothing is answered until the operator confirms. The keyword list was then extended using the held-back misses; it now gives 74 of 80 with none wrong, which is no longer an independent score. All numbers in answers come from SQL, never from the model. A trend is reported only when a two-proportion test passes at 5%.
 
 ## 3. Training-free periodic mode (synthetic parts)
 

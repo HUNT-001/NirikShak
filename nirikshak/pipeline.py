@@ -152,6 +152,9 @@ class Inspector:
             stages = {"detect": (t1 - t0) * 1e3, "classify": (time.perf_counter() - t1) * 1e3}
         for r in regions:
             r.severity = grade(r, self.cfg.severity)
+        # The worst defect decides the advice, the log label and what is kept, not the one the model is surest about.
+        # The sort is stable, so equal severities stay ordered by confidence.
+        regions.sort(key=lambda r: ("critical", "major", "minor").index(r.severity))
         timings = {**{k: round(v, 1) for k, v in stages.items()}, "total": round((time.perf_counter() - t0) * 1e3, 1)}
         res = Result(frame, decision, score, p, mode, regions, timings, reason=why)
         res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),

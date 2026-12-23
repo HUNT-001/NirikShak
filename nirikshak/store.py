@@ -42,9 +42,19 @@ class Store:
             self.db.execute("UPDATE inspections SET advice=? WHERE id=?", (json.dumps(advice), row_id))
             self.db.commit()
 
+    def between(self, t0: float, t1: float) -> list[dict]:
+        """Inspections with t0 <= ts < t1, oldest first."""
+        with self._lock:
+            rows = self.db.execute("SELECT * FROM inspections WHERE ts >= ? AND ts < ? ORDER BY id", (t0, t1)).fetchall()
+        return self._parse(rows)
+
     def recent(self, n: int = 50) -> list[dict]:
         with self._lock:
             rows = self.db.execute("SELECT * FROM inspections ORDER BY id DESC LIMIT ?", (n,)).fetchall()
+        return self._parse(rows)
+
+    @staticmethod
+    def _parse(rows: list) -> list[dict]:
         out = []
         for r in rows:
             d = dict(r)

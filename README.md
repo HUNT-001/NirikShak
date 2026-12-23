@@ -31,7 +31,7 @@
 | **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |
 | **Vision on the phone** | **123 ms** median inspection, 177–184 ms p95; **7.1 boards/s** for the whole loop including reading and logging (200 boards per run, runs 2 and 3 of 3; run 1: 129 / 267 ms, 6.4 boards/s). Same decision counts as the laptop |
 | **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |
-| **QC assistant safety** (35 golden line situations) | **0 unsafe actions** reached the operator (old rule table: 14.3%) |
+| **QC assistant on the phone** (200 line situations) | **200 of 200 actions correct** (rule table: 16% unsafe). Llama's explanation accepted in 198; **2.3 s** median, 3.3 s p95 |
 
 ## Live on the phone
 
@@ -53,7 +53,7 @@
 Two independent pipelines, as PS 5 asks:
 
 - **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. The most confident region decides **PASS / REJECT / ESCALATE**. Before any of this, a validity check sends unusable photos and wrong boards to a human instead of judging them.
-- **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. The policy engine decides the action, urgency and check. **Llama 3.2 1B** explains that decision to the operator in two sentences. An explanation that names another action, invents a number or copies the prompt is discarded and the procedure text is shown instead. (The Phase 1 mode, where Llama proposes the action and a guard clamps it, is still available as `llm_agent`.) If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
+- **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. The policy engine decides the action, urgency and check. **Llama 3.2 1B** explains that decision to the operator in two sentences. An explanation that names another action, invents a number or copies the prompt is discarded and the procedure text is shown instead. (The Phase 1 mode, where Llama proposes the action and a guard clamps it, is still available as `llm_agent`.) Operators can also ask about the log in plain words (`nirikshak ask "how many shorts today"` or on the dashboard); the numbers come from SQL, and Llama is only used to suggest what an unclear question means. If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
 
 <p align="center"><img src="docs/media/pipeline.jpg" width="820" alt="Golden board, board under test, annotated result"></p>
 

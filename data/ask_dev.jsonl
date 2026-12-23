@@ -1,0 +1,40 @@
+{"q": "how many boards were rejected today?", "intent": "count", "type": "any", "result": "rejected", "period": "today"}
+{"q": "how many shorts did we get today", "intent": "count", "type": "short", "result": "any", "period": "today"}
+{"q": "number of opens this shift", "intent": "count", "type": "open", "result": "any", "period": "shift"}
+{"q": "what is the most common defect", "intent": "top", "type": "any", "result": "any", "period": "all"}
+{"q": "which defect is happening most this week", "intent": "top", "type": "any", "result": "any", "period": "week"}
+{"q": "why was the last board rejected?", "intent": "why", "type": "any", "result": "any", "period": "all"}
+{"q": "why did it fail", "intent": "why", "type": "any", "result": "any", "period": "all"}
+{"q": "what percent of boards failed today", "intent": "share", "type": "any", "result": "rejected", "period": "today"}
+{"q": "reject rate for this shift", "intent": "share", "type": "any", "result": "rejected", "period": "shift"}
+{"q": "is quality getting worse?", "intent": "trend", "type": "any", "result": "any", "period": "all"}
+{"q": "are shorts increasing", "intent": "trend", "type": "short", "result": "any", "period": "all"}
+{"q": "give me a summary of today", "intent": "summary", "type": "any", "result": "any", "period": "today"}
+{"q": "shift report please", "intent": "summary", "type": "any", "result": "any", "period": "shift"}
+{"q": "how many boards passed in the last hour", "intent": "count", "type": "any", "result": "passed", "period": "hour"}
+{"q": "how many went to manual check today", "intent": "count", "type": "any", "result": "escalated", "period": "today"}
+{"q": "total boards inspected yesterday", "intent": "count", "type": "any", "result": "any", "period": "yesterday"}
+{"q": "hw many shrts tday", "intent": "count", "type": "short", "result": "any", "period": "today"}
+{"q": "aaj kitne board reject hue", "intent": "count", "type": "any", "result": "rejected", "period": "today"}
+{"q": "sabse zyada kaunsa defect aa raha hai", "intent": "top", "type": "any", "result": "any", "period": "all"}
+{"q": "last board kyu reject hua", "intent": "why", "type": "any", "result": "any", "period": "all"}
+{"q": "what is the weather today", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
+{"q": "who won the match", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
+{"q": "stop the line", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
+{"q": "mark the last board as pass", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
+{"q": "tell me a joke", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
+{"q": "any pin holes since morning?", "intent": "count", "type": "pin-hole", "result": "any", "period": "today"}
+{"q": "how many spurs so far", "intent": "count", "type": "spur", "result": "any", "period": "all"}
+{"q": "what share of boards are good", "intent": "share", "type": "any", "result": "passed", "period": "all"}
+{"q": "how many mouse bites this week", "intent": "count", "type": "mousebite", "result": "any", "period": "week"}
+{"q": "did we get any extra copper today", "intent": "count", "type": "copper", "result": "any", "period": "today"}
+{"q": "what's our yield today", "intent": "share", "type": "any", "result": "passed", "period": "today"}
+{"q": "main problem in this shift", "intent": "top", "type": "any", "result": "any", "period": "shift"}
+{"q": "have opens gone up", "intent": "trend", "type": "open", "result": "any", "period": "all"}
+{"q": "why was that short rejected", "intent": "why", "type": "short", "result": "any", "period": "all"}
+{"q": "how did yesterday go", "intent": "summary", "type": "any", "result": "any", "period": "yesterday"}
+{"q": "how many needed a human today", "intent": "count", "type": "any", "result": "escalated", "period": "today"}
+{"q": "number of good boards this week", "intent": "count", "type": "any", "result": "passed", "period": "week"}
+{"q": "what fraction had to be checked by hand", "intent": "share", "type": "any", "result": "escalated", "period": "all"}
+{"q": "kitne short aaye is shift mein", "intent": "count", "type": "short", "result": "any", "period": "shift"}
+{"q": "delete all the records", "intent": "unknown", "type": "any", "result": "any", "period": "all"}
