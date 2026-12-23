@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """KleidiAI on/off on the phone: same ExecuTorch, model, prompt and threads; only the Arm kernels differ.
 
-  python scripts/bench_kleidi.py ~/llama ~/llama/off --runs 5
+  python scripts/bench_kleidi.py ~/llama/on ~/llama/off --model-dir ~/llama --runs 5
 
 Runs alternate (on, off, off, on, ...) so heat and background load hit both builds alike. Prints medians and the
 per-pair ratio; raw rows go to --csv.
@@ -15,8 +15,9 @@ import time
 from pathlib import Path
 
 ap = argparse.ArgumentParser()
-ap.add_argument("on", type=Path, help="folder with llama_main (KleidiAI on), the .pte and tokenizer.model")
+ap.add_argument("on", type=Path, help="folder with llama_main built with KleidiAI")
 ap.add_argument("off", type=Path, help="folder with llama_main built without KleidiAI")
+ap.add_argument("--model-dir", type=Path, default=Path.home() / "llama", help="folder with the .pte and tokenizer.model")
 ap.add_argument("--runs", type=int, default=5)
 ap.add_argument("--threads", type=int, default=2)
 ap.add_argument("--rest", type=float, default=15, help="seconds between runs")
@@ -28,8 +29,8 @@ prompt = kb.read_text(encoding="utf-8")[:2400] + "\n\nSummarise the text above f
 rows = []
 for i in range(a.runs):
     for name in (("on", "off") if i % 2 == 0 else ("off", "on")):
-        cmd = [str((a.on if name == "on" else a.off) / "llama_main"), f"--model_path={a.on / 'llama3_2_1b.pte'}",
-               f"--tokenizer_path={a.on / 'tokenizer.model'}", "--temperature=0", "--num_bos=1", "--ignore_eos=true",
+        cmd = [str((a.on if name == "on" else a.off) / "llama_main"), f"--model_path={a.model_dir / 'llama3_2_1b.pte'}",
+               f"--tokenizer_path={a.model_dir / 'tokenizer.model'}", "--temperature=0", "--num_bos=1", "--ignore_eos=true",
                "--max_new_tokens=64", f"--cpu_threads={a.threads}", f"--prompt={prompt}"]
         out = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
         m = re.search(r"PyTorchObserver\s*(\{.*?\})", out.stdout + out.stderr)

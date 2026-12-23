@@ -77,5 +77,16 @@ Phase 1 quoted 132 ms and 6.6 boards/s from 9 boards. The same code on these 200
 
 **Vision pipeline (training-free periodic mode, `nirikshak demo --n 60`, 512 px working size):** p50 653 ms / p95 749 ms per frame (1.5 fps), 0 false rejects on 42 good frames, 2 of 18 defective frames missed. About 3x slower than the 2-core x86 VM (214 ms).
 
+### KleidiAI on or off
+
+Same ExecuTorch, model, 511-token prompt and 2 threads. The two builds differ only in `EXECUTORCH_XNNPACK_ENABLE_KLEIDI`. Five pairs in alternating order, 23 Dec 2026 (`scripts/bench_kleidi.py`).
+
+| | KleidiAI on | KleidiAI off | On/off per pair, median (range) |
+|---|---|---|---|
+| Prompt reading (prefill) | 70.8 tok/s | **79.1 tok/s** | 0.87 (0.64-0.93) |
+| Generation (decode) | 13.3 tok/s | 13.0 tok/s | 1.03 (0.96-1.07) |
+
+KleidiAI was slower at prefill in all five pairs; the lowest ratio (0.64) is the very first run and may be a warm-up effect. Decode is a tie. The likely reason is in the kernel tables of ExecuTorch 1.6's XNNPACK: KleidiAI's fast path for block-wise 4-bit weights needs `i8mm`, which Cortex-A76 and A55 do not have. Without it, KleidiAI uses a 4x4 dot-product kernel, while the plain build uses XNNPACK's 4x16 one. This was read from the source, not profiled. The result holds for this chip and this version; chips with `i8mm` may well show the opposite. The build without KleidiAI is the default here.
+
 Reproduce: `bash scripts/setup_device.sh`, then `nirikshak demo --n 60`; Llama: `llama_main --model_path=... --cpu_threads=2`.
 

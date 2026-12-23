@@ -73,7 +73,7 @@ Two independent pipelines, as PS 5 asks:
 | Layer | Choice | Why |
 |---|---|---|
 | Vision | **OpenCV** (alignment, features, RTrees) | Fast on a phone CPU, no DL runtime, 4.3 MB model |
-| LLM runtime | **ExecuTorch 1.6**, XNNPACK + Arm **KleidiAI** | PyTorch's on-device runtime, with optimized int8×int4 kernels for Arm CPUs |
+| LLM runtime | **ExecuTorch 1.6**, XNNPACK Arm dot-product kernels | PyTorch's on-device runtime. The kernel set was chosen by measurement: KleidiAI read prompts 13% slower on this chip ([why](docs/BENCHMARKS.md#kleidiai-on-or-off)) |
 | Model | **Llama 3.2 1B Instruct**, 8-bit dynamic activations / 4-bit weights (group 128), 4-bit embeddings | 766 MB, fits next to the vision pipeline in phone memory |
 | Build | **GitHub Actions** (Android NDK) | Runner and `.pte` built reproducibly, no local toolchain needed |
 | Device | **OnePlus N6**, Dimensity 6360 (2× A76 + 6× A55), Termux | A budget phone stands in for a low-cost line-side Arm box |
@@ -95,7 +95,7 @@ Two independent pipelines, as PS 5 asks:
 
 <p align="center"><img src="docs/media/anvil_kleidiai.png" width="640" alt="Anvil: KleidiAI accelerates Q4_0 and Q8_0 but not Q4_K_M"></p>
 
-1. **Pick the format that has an Arm kernel, not the popular one.** In llama.cpp, KleidiAI accelerates `Q4_0`/`Q8_0` but not the widely shipped `Q4_K_M`, so the 8-bit model prefilled **2.3× faster** than the 4.5-bit one (67.4 vs 29.3 tok/s). For Nirikshak I chose ExecuTorch's 8da4w scheme on XNNPACK, with KleidiAI enabled in the runner build, rather than the format with the best reputation.
+1. **Pick the format that has an Arm kernel, not the popular one.** In llama.cpp, KleidiAI accelerates `Q4_0`/`Q8_0` but not the widely shipped `Q4_K_M`, so the 8-bit model prefilled **2.3× faster** than the 4.5-bit one (67.4 vs 29.3 tok/s). For Nirikshak I applied the same rule and measured both kernel sets on the phone. This time XNNPACK's own dot-product kernels won, because the Dimensity 6360 has no `i8mm`. The lesson is to measure on the device, not to assume.
 2. **Mobile speed numbers drift, so label them.** Anvil measured a **−44% drift** in the *same* configuration within one 25-minute session. Here, headline claims rest on deterministic quantities (F1, mAP, model size, safety), and speed is reported as within-session comparisons. For example, the same Llama run decodes at 17.7 tok/s normally and 13.0 tok/s while the screen is being recorded.
 3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. The same agent drives `nirikshak tune-llm` (`make tune-mock` runs it offline).
 
@@ -138,9 +138,9 @@ The model is gated, and cross-compiling ExecuTorch locally is slow, so both are 
 1. Accept the Llama 3.2 licence on Hugging Face (`meta-llama/Llama-3.2-1B-Instruct`) and create a read token.
 2. Add it to the repo as the Actions secret `HF_TOKEN`.
 3. **Actions → android-runner → Run workflow** (defaults: `group_size=128`, `max_seq=1024`).
-4. Download the artifacts: `llm-runners-arm64-kleidi-ON` (`llm_server` and `llama_main`) and, when you tick **model**, `llama-model` (`.pte` + `tokenizer.model`). `llm-runners-arm64-kleidi-OFF` is the same build without Arm's KleidiAI kernels, for the comparison.
+4. Download the artifacts: `llm-runners-arm64-kleidi-OFF` (`llm_server` and `llama_main`) and, when you tick **model**, `llama-model` (`.pte` + `tokenizer.model`). `llm-runners-arm64-kleidi-ON` is the same build with Arm's KleidiAI kernels. Try it first if your chip has `i8mm` (`grep i8mm /proc/cpuinfo`), and compare with `scripts/bench_kleidi.py`.
 
-The workflow pins ExecuTorch `v1.6.0`, builds `llama_main` with the NDK, XNNPACK and KleidiAI, and exports with `scripts/export_llama.sh` (8da4w, group 128, 4-bit embeddings, 1024 context).
+The workflow pins ExecuTorch `v1.6.0`, builds the runners with the NDK and XNNPACK, with and without KleidiAI, and exports with `scripts/export_llama.sh` (8da4w, group 128, 4-bit embeddings, 1024 context).
 
 ### 4. Phone setup (Android + Termux)
 
@@ -150,7 +150,7 @@ git clone https://github.com/HUNT-001/NirikShak ~/NirikShak && cd ~/NirikShak
 bash scripts/setup_device.sh                  # x11-repo, opencv-python, numpy, dbus, editable install
 termux-setup-storage                          # access to Downloads for the CI artifacts
 mkdir -p ~/llama && cd ~/llama
-unzip ~/storage/downloads/llm-runners-arm64-kleidi-ON.zip && unzip ~/storage/downloads/llama-model.zip
+unzip ~/storage/downloads/llm-runners-arm64-kleidi-OFF.zip && unzip ~/storage/downloads/llama-model.zip
 chmod +x llama_main llm_server
 ```
 
