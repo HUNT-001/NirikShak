@@ -142,5 +142,7 @@ Same ExecuTorch, model, 511-token prompt and 2 threads. The two builds differ on
 
 KleidiAI was slower at prefill in all five pairs; the lowest ratio (0.64) is the very first run and may be a warm-up effect. Decode is a tie. The likely reason is in the kernel tables of ExecuTorch 1.6's XNNPACK: KleidiAI's fast path for block-wise 4-bit weights needs `i8mm`, which Cortex-A76 and A55 do not have. Without it, KleidiAI uses a 4x4 dot-product kernel, while the plain build uses XNNPACK's 4x16 one. This was read from the source, not profiled. The result holds for this chip and this version; chips with `i8mm` may well show the opposite. The build without KleidiAI is the default here.
 
+**Test of that explanation, prepared 24 Dec 2026, not run yet.** `.github/workflows/arm-bench.yml` runs the same model on GitHub's Arm server, which has `i8mm`, in four variants: KleidiAI on or off, and `i8mm` visible or hidden from XNNPACK. If the explanation is right, KleidiAI loses at prefill with `i8mm` hidden (the phone's kernels) and does better with it visible. A profiler run lists the kernels that were really used. This is a server, so its speeds are not Nirikshak results.
+
 Reproduce: `bash scripts/setup_device.sh`, then `nirikshak demo --n 60`; Llama: `llama_main --model_path=... --cpu_threads=2`.
 
