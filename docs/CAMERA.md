@@ -15,11 +15,21 @@ The markers also say whether a sheet is the A or the B print. That is used only 
 
 ## Use
 
-Print at 100% ("Actual size") on matt white paper and check the 100 mm line with a ruler. Start the IP Webcam app, then:
+Print at 100% ("Actual size") on matt white paper and check the 100 mm line with a ruler. Then, on the phone:
 
 ```
-nirikshak golden --source http://127.0.0.1:8080/shot.jpg --sheets products/sheets      # show the six A sheets
-nirikshak --config configs/phone.toml run --source http://127.0.0.1:8080/shot.jpg --sheets products/sheets --serve 8000
+nirikshak --config configs/phone.toml station
+```
+
+The dashboard opens in the browser with the phone's own camera. Tap **Start camera**, tap **Teach good boards** and show the six A sheets, then tap **Inspect** and show any sheet. No other camera app is needed. Photos are accepted only from the page on the phone itself; a laptop on the same Wi-Fi can open the dashboard but cannot feed the camera or teach.
+
+One-tap start: install the Termux:Widget app, run `bash scripts/install_shortcut.sh` once, and add its widget to the home screen.
+
+An external camera still works:
+
+```
+nirikshak golden --source http://CAMERA/shot.jpg --sheets products/sheets
+nirikshak --config configs/phone.toml run --source http://CAMERA/shot.jpg --sheets products/sheets --serve 8000
 ```
 
 `--source` can also be a folder of ordinary photos.

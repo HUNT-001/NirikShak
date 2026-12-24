@@ -78,6 +78,17 @@ Both scenario sets start from one given defect. Real boards have several, and un
 
 Llama rescued some questions but doubled the wrong readings ("kal" became "this week"). So its reading is only offered as "Did you mean ...?" and nothing is answered until the operator confirms. The keyword list was then extended using the held-back misses; it now gives 74 of 80 with none wrong, which is no longer an independent score. All numbers in answers come from SQL, never from the model. A trend is reported only when a two-proportion test passes at 5%.
 
+### Vision and Llama on the same cores
+
+`nirikshak tune-station` measures inspection time while Llama writes explanations without a break, one board every 0.5 s. It searches 162 settings (threads, core type, pausing Llama during an inspection) on a small budget. A setting is refused if any decision changes or if advice takes too long. The phone run is pending.
+
+Rehearsal on a 2-core x86 machine with the real Llama, 7 settings measured, 9 boards, 2 alternating comparisons (too few for a claim, and that machine has no big and little cores):
+
+| | Mean inspection | p95 | Mean time per explanation |
+|---|---|---|---|
+| Default | 50.9 ms | 71.0 ms | 0.88 s |
+| Found: 2 vision threads, Llama paused during an inspection | 26.8 ms | 31.2 ms | 0.91 s |
+
 ## 3. Training-free periodic mode (synthetic parts)
 
 `nirikshak demo --n 150`: 150 PCB-like pad arrays, 43 defective, angles -6..6 degrees, uneven light. 0 false rejects, 3 escapes (small low-contrast blobs), ~200 ms per frame at 512 px (~180 ms with lattice reuse).

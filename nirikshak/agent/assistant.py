@@ -453,6 +453,10 @@ class Advisor:
         except queue.Full:  # never block the line
             return False
 
+    def warm(self) -> None:
+        """Load Llama and its fixed prompt before the first defect needs them. Row 0 does not exist, so nothing is logged."""
+        self.submit(0, {"decision": "REJECT", "label": "open", "severity": "critical", "p_defect": 1.0})
+
     def drain(self) -> None:
         if self._t:
             self._q.join()

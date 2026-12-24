@@ -1,7 +1,7 @@
 # Nirikshak: Phase 2 (PoC) plan
 
 Submission **5 Feb 2027** · finals with live virtual demo and jury Q&A **15–16 Feb 2027** · one winner per problem statement.
-Written 18 Dec 2026, schedule compressed 22 Dec. Solo team: about 30 hands-on hours in total, software first, lab second.
+Written 18 Dec 2026, schedule compressed 22 Dec, scope revised 24 Dec after reviewing past winners and other public entries. Solo team: about 30 hands-on hours in total, software first, lab second.
 
 ## 1. Where we stand
 
@@ -27,21 +27,17 @@ Written 18 Dec 2026, schedule compressed 22 Dec. Solo team: about 30 hands-on ho
 | Doesn't mention it | **Make it an installable application** (Termux:Widget one-tap start + dashboard installable as a PWA), and ask the organisers whether that counts | PS5 lists "application" as a deliverable, and at least one competitor ships an APK. A native Android rewrite costs too much. |
 | Doesn't mention it | **A KleidiAI on/off runner ablation**, built in CI and measured on the phone | This is the cheapest direct proof of Arm-specific optimisation. |
 
-**Competitors in PS5** (public repos, Dec 2026):
-- **QC-Assist** (SVNIT): PCB inspection on a phone, Pi 5 + Hailo next; has shift report, Q&A and teach-a-board.
-- **BhAi_SoC** (IITM): DsPCBSD+ dataset, YOLO; device/energy table across five hardware tiers; IPC-A-610 prompts.
-- **Metal Inspection Assistant**: native Android APK with ExecuTorch in-app; NEU-DET.
-- Others on Pi 4/5 + Hailo, KV260, and EdgeQC.
-
-Several entries already have resident Llama, Hailo, or multi-device tables.
+**What other public PS5 entries already show** (checked 24 Dec 2026): resident Llama, YOLO on Hailo or a phone NPU, golden-board comparison, teach-a-board, and questions about the log. None of these is a differentiator any more. The weak point in published results is real boards: detectors trained on public sets give many false alarms there.
 
 **Our differentiation should be:**
-1. Typed defects on real boards with a stated evidence boundary.
-2. A guard that can't be bypassed: 0 unsafe actions on 200 cases, with confidence bounds.
-3. Measured proof of Arm optimisation on one budget phone: big-core pinning, KleidiAI ablation, persistent runner, a 45-minute thermal run, and energy per board.
+1. Results on real etched boards, reported as measured, with false alarms.
+2. From defect to cause: where defects repeat across boards separates bad tooling from random dirt.
+3. A guard that cannot be bypassed: 0 wrong actions on 200 cases, with confidence bounds.
+4. One measured Arm bottleneck on one budget phone: vision and Llama competing for two big cores, before and after, with energy per board.
+5. A station that is a single phone: camera, inspection, Llama and dashboard, started with one tap.
 
 Lessons from past winners:
-- Bharat 2025 PS5 winner Ad Astra proved a speedup against a CPU baseline.
+- First-edition PS5 winner Ad Astra (FPGA track): that track asked for at least 2x over CPU-only. The team's own numbers are not public, so nothing more is claimed here.
 - Arm Create 2026 mobile winner Voxel won on scheduling across heterogeneous cores (+98% prefill, +26% time to first action) and reported energy in joules.
 
 The pattern is a clear baseline, a measured gain, and a whole-system experience.
@@ -102,7 +98,6 @@ These are our own engineering targets, not Arm's. Every result is reported with 
 - Evidence-linked dashboard: original / aligned / overlay, recipe, operator override.
 - Recipe manager.
 - Fault injection: camera drop, corrupt model, DB full, runner timeout.
-- YOLOv8n baseline on the phone.
 - Defect acceptance matrix.
 - Risk register.
 
@@ -112,6 +107,8 @@ These are our own engineering targets, not Arm's. Every result is reported with 
 - LoRA fine-tune.
 
 **Explicitly not doing:**
+- Assembled boards, fabric, metal, or more chat features.
+- Showing template-free mode in the demo.
 - A Pi/Hailo port.
 - Replacing the forest with a CNN without measured gain.
 - MES integration.
@@ -124,20 +121,19 @@ Software is finished and shown working on **paper prints** of boards before any 
 
 | Stage | Dates | Work | Hands-on | Done when |
 |---|---|---|---|---|
-| **0. Done** | by 22 Dec | Per-type and unseen-board report, photo check, escalate fix, faster alignment | | `docs/VALIDATION.md` |
-| **1. Advisor** | 23–26 Dec | Llama stays loaded between calls; policy decides, Llama explains, summarises the shift and answers log questions; 200 scenarios; KleidiAI-off build in the same CI run | 4 h | A6 measured on the phone, or its limits known |
-| **2. Real camera** | 27–31 Dec | Print golden and defective boards on paper, photograph them on a simple stand, add perspective correction and a golden-capture step, tune the photo check on real photos | 6 h | Live PASS, REJECT and ESCALATE on printed boards |
-| **3. Second dataset, app** | 1–4 Jan | HRIPCB run, evidence view in the dashboard, one-tap start | 3 h | A2 reported; demo starts with one tap |
-| **Gate** | 4 Jan | Show the mentor the working paper demo | 1 h | **Go to the lab only if stages 1 and 2 pass** |
-| **4. Real boards** | 5–12 Jan | Etch 2 layouts with deliberate defects, capture at least 60 good photos and 100 defects | 8 h | A3 measured |
-| **5. Phone campaign** | 13–17 Jan | Threads, KleidiAI on/off, 45-minute runs, energy, fault injection | 4 h | A5 tables committed |
-| **6. Package** | 18–22 Jan | Report, video, clean-install check, freeze | 4 h | A1–A7 met or honestly marked |
-| **Buffer** | 23 Jan–4 Feb | Fix what broke; optional extras (YOLO baseline, NPU probe, Hindi) | | |
+| **1. Advisor. Done** | 23 Dec | Resident Llama, policy decides and Llama explains, log questions, 200 scenarios, KleidiAI on/off | | A6 met on the phone |
+| **2. Real camera and app** | 24-31 Dec | One-phone station (camera in the page, teach and inspect, one-tap start), printed boards on a stand, tune the photo checks on real photos | 6 h | Live PASS, REJECT and ESCALATE on printed boards, started with one tap |
+| **3. Cause map, YOLO, second dataset** | 1-4 Jan | Map of repeating defect positions; YOLOv8n trained on the same DeepPCB split and run on the same phone; HRIPCB | 4 h | Side-by-side table; A2 reported |
+| **Gate** | 4 Jan | Show the mentor the working paper demo | 1 h | **Go to the lab only if stage 2 passes** |
+| **4. Real boards** | 5-12 Jan | Etch 2 layouts with deliberate defects, capture at least 60 good photos and 100 defects | 8 h | A3 measured |
+| **5. Arm campaign** | 13-17 Jan (first `tune-station` run now) | Anvil applied to the station: search core sharing between vision and Llama, all 162 settings once overnight to check the search, winner against default; 45-minute runs, energy, fault injection | 4 h | A5 tables committed |
+| **6. Package** | 18-22 Jan | Report, video, judge brief (one page: claim, number, evidence file), clean-install check, freeze | 5 h | A1-A7 met or honestly marked |
+| **Buffer** | 23 Jan-4 Feb | Fix what broke; spoken Hindi and Telugu alerts from fixed sentences | | |
 | **Submit** | by 3 Feb | Two days before the deadline | | |
-| **Finals prep** | 4–14 Feb | Two live rehearsals, 15 likely questions, backup recording | 4 h | |
+| **Finals prep** | 4-14 Feb | Two live rehearsals, 15 likely questions, backup recording | 4 h | |
 
-**If behind, cut in this order:** optional extras → HRIPCB adaptation → evidence view.
-Never cut A4, A5 or A6.
+**If behind, cut in this order:** spoken alerts → HRIPCB → YOLO baseline.
+Never cut A3, A4, A5 or A6.
 
 **Things more help cannot speed up:** lab slot and etching, printing and photographing, 45-minute phone runs, CI builds, and mentor review.
 

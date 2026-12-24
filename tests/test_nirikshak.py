@@ -546,3 +546,130 @@ def test_golden_then_run_from_photos(tmp_path):
     rows = Store(str(tmp_path / "i.db")).recent(9)[::-1]
     assert [(r["frame"].split()[0], r["decision"]) for r in rows] == [("board0A", PASS), ("board0B", REJECT), ("board3A", ESCALATE)]
     assert rows[1]["top_label"] == "open"
+
+
+def test_station_teaches_then_inspects_over_http(tmp_path):
+    """The page's camera path: photos posted from the phone itself, one judgement per placement."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from argparse import Namespace
+
+    from nirikshak.cli import _sheets
+    from nirikshak.server import LiveState, serve
+    from nirikshak.station import Station
+    cfg = Config(db=str(tmp_path / "i.db"))
+    cfg.product.ref_model = "models/deeppcb_ref"
+    insp, st = Inspector(cfg, advise=False), Station(tmp_path / "gold")
+    httpd = serve(insp.store, LiveState(), host="127.0.0.1", port=0, station=st)
+    url, done = f"http://127.0.0.1:{httpd.server_address[1]}", threading.Event()
+
+    def loop():
+        for name, img, why, pre in _sheets(insp, Namespace(source="phone", sheets=str(tmp_path / "gold"), max=2, fps=None), None, st):
+            r = insp.inspect(img, name, why, pre)
+            st.say(r.decision, r.reason)
+        done.set()
+
+    threading.Thread(target=loop, daemon=True).start()
+
+    def post(path, body=b"", header=True):
+        q = urllib.request.Request(url + path, data=body, headers={"X-Nirikshak": "1"} if header else {}, method="POST")
+        return json.loads(urllib.request.urlopen(q, timeout=20).read())
+
+    def jpg(a):
+        return cv2.imencode(".jpg", a)[1].tobytes()
+
+    good, board = _sheet_photo(0, tilt=20)
+    cut = board.copy()
+    cv2.rectangle(cut, (300, 170), (312, 190), 255, -1)
+    bad, empty = _sheet_photo(1, tilt=50, board=cut)[0], np.full((1440, 1440), 180, np.uint8)
+    assert post("/api/mode?m=teach")["mode"] == "teach"
+    for p in (good, good, empty, bad, bad, empty):
+        post("/api/photo", jpg(p))
+    assert Store(cfg.db).recent(5) == []                       # teaching is not inspecting
+    assert post("/api/mode?m=inspect")["taught"] == [0]        # the defective print was refused
+    for p in (good, good, good, empty, bad, bad):
+        post("/api/photo", jpg(p))
+    assert done.wait(20)
+    assert [r["decision"] for r in Store(cfg.db).recent(5)[::-1]] == [PASS, REJECT]
+    for path, header, code in (("/api/photo", False, 403), ("/api/mode?m=delete", True, 400)):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            post(path, b"x", header)
+        assert e.value.code == code
+    httpd.shutdown()
+
+
+def test_warming_llama_logs_nothing(tmp_path):
+    insp = Inspector(Config(db=str(tmp_path / "i.db"), advisor_variant="policy"))
+    insp.advisor.warm()
+    insp.close()
+    assert Store(str(tmp_path / "i.db")).recent(5) == []
+
+
+def _fake_phone(noise=0.03, warm=0.01, seed=0):
+    """Vision and Llama fighting over 2 big cores; the phone gets slower with every measurement."""
+    from nirikshak.station_tune import Sample
+    rng, n = np.random.default_rng(seed), [0]
+
+    def measure(s, exact=False):
+        v = {"any": 125, "big": 110, "little": 320}[s.vision_cores] * {1: 1.3, 2: 1.0, 4: 1.02}[s.vision_threads]
+        a = {"any": 2.4, "big": 2.2, "little": 5.5}[s.llm_cores] * {1: 1.6, 2: 1.0, 4: 1.1}[s.llm_threads]
+        if s.pause_llm:
+            a *= 1.3
+        elif s.vision_cores != "little" and s.llm_cores != "little":
+            v *= 1.6
+        if not exact:
+            n[0] += 1
+            v *= (1 + warm * n[0]) * (1 + rng.normal(0, noise))
+        return Sample(v, v * 1.2, a, True)
+    return measure, n
+
+
+def test_station_search_finds_a_near_best_setting_on_a_small_budget():
+    from nirikshak.station_tune import Setting, all_settings, confirm, search
+    truth, _ = _fake_phone()
+    best = min(truth(s, True).vision_ms for s in all_settings() if truth(s, True).advice_s <= 4.0)
+    for seed in range(8):
+        phone, n = _fake_phone(seed=seed)
+        r = search(phone, budget=20)
+        got = truth(Setting(**r["best"]), True)
+        assert got.advice_s <= 4.0 and got.vision_ms <= 1.1 * best and n[0] <= 24
+    c = confirm(phone, Setting(**r["best"]))
+    assert c["ratio_median"] < 0.75 and c["ratio_range"][1] < 1
+
+
+def test_station_search_never_picks_a_setting_that_changes_a_decision():
+    from nirikshak.station_tune import search
+    phone, _ = _fake_phone()
+
+    def measure(s):
+        m = phone(s)
+        m.same = not s.pause_llm
+        return m
+    assert search(measure, budget=30)["best"]["pause_llm"] is False
+
+
+def test_core_clusters_and_pause(tmp_path):
+    from nirikshak.cores import clusters
+    for i, f in enumerate([2000, 2000, 2400]):
+        (tmp_path / f"cpu{i}/cpufreq").mkdir(parents=True)
+        (tmp_path / f"cpu{i}/cpufreq/cpuinfo_max_freq").write_text(str(f))
+    assert clusters(str(tmp_path)) == {"any": [0, 1, 2], "big": [2], "little": [0, 1]}
+    info = tmp_path / "info"
+    info.write_text("processor : 0\nCPU part : 0xd05\n\nprocessor : 1\nCPU part : 0xd0b\n")
+    assert clusters(str(tmp_path / "none"), str(info)) == {"any": [0, 1], "big": [1], "little": [0]}
+
+    class Llm:
+        calls: list = []
+
+        def pause(self, on):
+            self.calls.append(on)
+    cfg = Config(db=str(tmp_path / "i.db"))
+    cfg.runtime.pause_llm = True
+    insp = Inspector(cfg, advise=False)
+    insp.llm = Llm()
+    insp.inspect(None)
+    insp._inspect = lambda *a: 1 / 0
+    with pytest.raises(ZeroDivisionError):
+        insp.inspect(None)
+    assert Llm.calls == [True, False, True, False]      # always resumed, even after an error

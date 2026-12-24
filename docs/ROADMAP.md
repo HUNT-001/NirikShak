@@ -2,11 +2,11 @@
 
 Phase 1 is submitted and shortlisted. Phase 2 (PoC) is due **5 Feb 2027**, finals **15-16 Feb 2027**. The full plan with targets and schedule is [PHASE2_PLAN.md](PHASE2_PLAN.md). This page tracks status only.
 
-| Target | Status (22 Dec 2026) | Evidence |
+| Target | Status (24 Dec 2026) | Evidence |
 |---|---|---|
 | A1 DeepPCB per type, recall >= 0.90 on open and short | **met on the point estimate**: open 0.924, short 0.908. The lower 95% bound for short is 0.879 | [VALIDATION.md](VALIDATION.md) section 2 |
 | A2 Other boards | unseen DeepPCB groups done (0.940 F1); HRIPCB not started | VALIDATION.md section 1 |
-| A3 Own boards on the rig | not started, needs boards and the stand | |
+| A3 Own boards on the rig | camera path, teaching and the one-phone station work on simulated photos ([CAMERA.md](CAMERA.md)); printed boards next, then etched boards | |
 | A4 Unusable photos never PASS | **met in software** (0 of 500 in each of 11 conditions); to repeat with real photos | VALIDATION.md section 5 |
 | A5 Sustained phone run, p50/p95/p99, heat, energy | not started | |
 | A6 Advisor: 200 scenarios, 0 unsafe, p50 <= 10 s | **met on the phone**: 200 scenarios, 0 wrong actions, 198 explanations accepted, 2.3 s p50 and 3.3 s p95 | [BENCHMARKS.md](BENCHMARKS.md) section 2 |

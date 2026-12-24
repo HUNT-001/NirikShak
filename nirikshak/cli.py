@@ -1,6 +1,8 @@
 """nirikshak CLI.
 
   nirikshak run --source SRC [--serve 8000] [--save-dir out/] [--max N]
+  nirikshak station                               the whole station on one phone: opens the dashboard with its camera
+  nirikshak tune-station --source DIR             find how vision and Llama should share this phone's cores
   nirikshak golden --source SRC --sheets DIR      learn the good boards from camera photos of the A sheets
   nirikshak run --source SRC --sheets DIR         inspect printed sheets with corner markers under a camera
   nirikshak calibrate --good DIR --defect DIR [--out calibration.json]
@@ -53,7 +55,7 @@ def _pairs(insp: Inspector, folder: str, limit: int | None):
             return
 
 
-def _sheets(insp: Inspector, a: argparse.Namespace, live):
+def _sheets(insp: Inspector, a: argparse.Namespace, live, station=None):
     """Camera photos of marked sheets -> (name, board image, problem, ms), one per placement for a live source."""
     from .rectify import Rectifier, golden_path, outline, placements
     rect, folder = Rectifier(), Path(a.source).is_dir()
@@ -66,13 +68,18 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live):
         return v
 
     # A live camera is sampled a few times a second and may wait at an empty table for ever; --max counts judgements.
-    src = frames(a.source, a.max if folder else None, a.fps if folder or a.fps else 4.0)
+    src = station.photos() if station else frames(a.source, a.max if folder else None, a.fps if folder or a.fps else 4.0)
     views = ((timed(p), p, name) for name, p in src) if folder else (
         (v, p, "") if ready else (v, p, None) for v, p, ready in placements(src, timed))
     n = 0
     for v, photo, name in views:
-        if name is None:
-            if live and photo is not None and not (v.img is not None and n):
+        if station and (name is None or station.mode == "teach"):
+            if name is None:
+                station.saw(v)
+            else:
+                station.teach(v)
+        if name is None or (station and station.mode == "teach"):
+            if live and not station and photo is not None and not (v.img is not None and n):
                 live.set(cv2.imencode(".jpg", outline(photo, v))[1].tobytes())
             continue
         n += 1
@@ -84,9 +91,9 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live):
 
 
 def cmd_golden(a: argparse.Namespace, cfg: Config) -> int:
-    from .rectify import Rectifier, golden_path, placements
+    from .rectify import Rectifier, placements
+    from .station import teach
     out, folder = Path(a.sheets), Path(a.source).is_dir()
-    out.mkdir(parents=True, exist_ok=True)
     rect, saved = Rectifier(), set()
     src = frames(a.source, None, None if folder else 4.0)
     views = ((rect(p), p, True) for _, p in src) if folder else placements(src, rect)
@@ -95,14 +102,10 @@ def cmd_golden(a: argparse.Namespace, cfg: Config) -> int:
         for v, _, ready in views:
             if not ready:
                 continue
-            if v.img is None:
-                print(f"{v.name}: not saved, {v.problem}")
-            elif v.sheet % 2:
-                print(f"{v.name}: not saved, this is the defective print")
-            else:
-                cv2.imwrite(str(golden_path(out, v.board)), v.img)
+            ok, text = teach(v, out)
+            print(text, flush=True)
+            if ok:
                 saved.add(v.board)
-                print(f"{v.name}: saved ({len(saved)} boards)", flush=True)
                 if a.boards and len(saved) >= a.boards:
                     break
     except KeyboardInterrupt:
@@ -113,13 +116,20 @@ def cmd_golden(a: argparse.Namespace, cfg: Config) -> int:
 
 def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     insp = Inspector(cfg, advise=not a.no_advise)
-    live = None
+    live = station = None
+    if a.source == "phone":
+        if not (a.serve and a.sheets):
+            raise SystemExit("--source phone needs --serve PORT and --sheets DIR (or use: nirikshak station)")
+        from .station import Station
+        station = Station(a.sheets)
+        if insp.advisor:
+            insp.advisor.warm()
     if a.serve:
         from .agent.ask import LogAssistant
         from .server import LiveState, serve
         live = LiveState()
         serve(insp.store, live, port=a.serve, trend_window=cfg.trend_window,
-              assistant=LogAssistant(insp.store, insp.advisor.a.runner if insp.advisor else None))
+              assistant=LogAssistant(insp.store, insp.advisor.a.runner if insp.advisor else None), station=station)
         print(f"dashboard: http://localhost:{a.serve}")
     save = Path(a.save_dir) if a.save_dir else None
     if save:
@@ -133,11 +143,15 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     sheets = getattr(a, "sheets", None)
     waits = bool(sheets) and not Path(a.source).is_dir()  # paced by a person's hands: loop time and fps mean nothing
     if sheets:
-        items = _sheets(insp, a, live)
+        items = _until_stopped(_sheets(insp, a, live, station))
     else:
         items = ((n, i, "", None) for n, i in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)))
     for name, img, problem, pre in items:
         res = insp.inspect(img, name, problem, pre)
+        if station:
+            top = res.regions[0] if res.regions else None
+            station.say(res.decision, {"PASS": "Good board"}.get(res.decision) or res.reason or
+                        (f"{top.label}, {top.severity}" if top else "Ask a person"))
         counts[res.decision] = counts.get(res.decision, 0) + 1
         lat.append(res.timings_ms["total"])
         if live or save:
@@ -192,6 +206,43 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     return summary
 
 
+def _until_stopped(it):
+    try:
+        yield from it
+    except KeyboardInterrupt:
+        print("stopping")
+
+
+def cmd_station(a: argparse.Namespace, cfg: Config) -> dict | None:
+    """One-tap start. If it is already running, only the page is opened."""
+    import shutil
+    import socket
+    import subprocess
+    import threading
+    url = f"http://localhost:{a.port}"
+
+    def up() -> bool:
+        with socket.socket() as s:
+            s.settimeout(0.5)
+            return s.connect_ex(("127.0.0.1", a.port)) == 0
+
+    def open_page() -> None:
+        for _ in range(120):
+            if up():
+                break
+            time.sleep(0.5)
+        if not a.no_open and shutil.which("termux-open-url"):
+            subprocess.run(["termux-open-url", url], check=False)
+
+    if up():
+        print(f"already running: {url}")
+        open_page()
+        return None
+    threading.Thread(target=open_page, daemon=True).start()
+    return cmd_run(argparse.Namespace(source="phone", pairs=False, sheets=a.sheets, serve=a.port, hold=False, save_dir=None, max=a.max,
+                                      fps=None, csv=None, no_advise=a.no_advise, quiet=False), cfg)
+
+
 def cmd_demo(a: argparse.Namespace, cfg: Config) -> None:
     from .synth import write_set
     root = Path(a.dir)
@@ -227,6 +278,36 @@ def cmd_tune(a: argparse.Namespace, cfg: Config) -> None:
     r = search(ev, obj, budget=a.budget)
     Path(a.report).write_text(json.dumps(r, indent=2))
     print(json.dumps({k: r[k] for k in ("best", "best_metrics", "feasible", "evaluations", "grid_size")}, indent=2))
+
+
+def cmd_tune_station(a: argparse.Namespace, cfg: Config) -> None:
+    from .cores import clusters
+    from .station_tune import Setting, StationProbe, all_settings, confirm, describe, search, to_toml
+    if cfg.runner.mode != "server":
+        raise SystemExit('tune-station needs the resident Llama: set [runner] mode = "server"')
+    pairs = []
+    for t in sorted(Path(a.source).rglob("*_test.*")):
+        img, gold = cv2.imread(str(t)), cv2.imread(str(t.with_name(t.name.replace("_test", "_temp"))), cv2.IMREAD_GRAYSCALE)
+        if img is not None and gold is not None:
+            pairs.append((img, gold))
+    if not pairs:
+        raise SystemExit(f"no *_test / *_temp image pairs in {a.source}")
+    cores, n = clusters(), len(all_settings()) if a.all else a.budget
+    print(f"cores: big {cores['big']}, little {cores['little']}; {n} of {len(all_settings())} settings, "
+          f"roughly {(n + n // 6 + 2 * a.pairs) * (a.boards * 0.5 + 10) / 60:.0f} min. Keep the screen on and other apps closed.")
+    probe = StationProbe(cfg, pairs, a.boards)
+    r = {"cores": cores, **search(probe, n, a.advice_limit, log=lambda s: print(s, flush=True))}
+    if r["best"]:
+        best = Setting(**r["best"])
+        if best != Setting():
+            print("checking the winner against the default, in turn...", flush=True)
+            r["confirm"] = confirm(probe, best, pairs=a.pairs)
+            print(json.dumps(r["confirm"], indent=2))
+        print(f"\nbest: {describe(best)}\n\n{to_toml(best)}")
+    else:
+        print("no setting met the limits")
+    Path(a.report).write_text(json.dumps(r, indent=1) + "\n")
+    print(f"\nall measurements: {a.report}")
 
 
 def cmd_advise(a: argparse.Namespace, cfg: Config) -> None:
@@ -302,6 +383,13 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--no-advise", action="store_true")
     r.add_argument("--quiet", action="store_true")
 
+    st = sub.add_parser("station")
+    st.add_argument("--sheets", default="products/sheets")
+    st.add_argument("--port", type=int, default=8000)
+    st.add_argument("--max", type=int, help="stop after this many judgements")
+    st.add_argument("--no-advise", action="store_true")
+    st.add_argument("--no-open", action="store_true", help="do not open the browser")
+
     g = sub.add_parser("golden")
     g.add_argument("--source", required=True, help="camera index, http snapshot URL, video, or a folder of photos")
     g.add_argument("--sheets", required=True, help="folder to save the golden boards in")
@@ -327,6 +415,15 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--golden", default="data/golden_advice.jsonl")
     t.add_argument("--out-dir", default="models/llm")
     t.add_argument("--report", default="tune_report.json")
+
+    ts = sub.add_parser("tune-station")
+    ts.add_argument("--source", required=True, help="folder with *_test / *_temp image pairs")
+    ts.add_argument("--budget", type=int, default=20, help="settings to measure")
+    ts.add_argument("--all", action="store_true", help="measure every setting, to check the search")
+    ts.add_argument("--advice-limit", type=float, default=4.0, help="longest acceptable mean time per explanation, seconds")
+    ts.add_argument("--boards", type=int, default=24, help="boards per measurement")
+    ts.add_argument("--pairs", type=int, default=5, help="final default/winner comparisons")
+    ts.add_argument("--report", default="tune_station.json")
 
     v = sub.add_parser("advise")
     v.add_argument("--event", required=True)
@@ -358,8 +455,9 @@ def main(argv: list[str] | None = None) -> None:
 
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
-    {"run": cmd_run, "golden": cmd_golden,
-     "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "advise": cmd_advise, "ask": cmd_ask,
+    {"run": cmd_run, "station": cmd_station, "golden": cmd_golden,
+     "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "tune-station": cmd_tune_station,
+     "advise": cmd_advise, "ask": cmd_ask,
      "eval-advisor": cmd_eval_advisor, "bench": cmd_bench, "validate": cmd_validate}[a.cmd](a, cfg)
 
 

@@ -16,3 +16,4 @@ data/DeepPCB/
 .venv/
 .ruff_cache/
 .pytest_cache/
+products/sheets/

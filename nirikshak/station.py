@@ -1,0 +1,89 @@
+"""The phone as a complete station: the dashboard page is also the camera.
+
+The page sends photos to this process on the same phone; the capture loop takes the newest one. A sender is held
+until its photo is taken, so a slow phone gets fewer photos instead of a growing queue.
+"""
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .rectify import View, golden_path
+
+MAX_PHOTO = 12_000_000
+
+
+class Station:
+    def __init__(self, sheets: str | Path) -> None:
+        self.sheets = Path(sheets)
+        self.mode = "inspect"                 # or "teach"
+        self._c = threading.Condition()
+        self._photo: bytes | None = None
+        self._status: dict = {"state": "off", "text": "Camera is off"}
+
+    def put(self, jpeg: bytes, wait: float = 5.0) -> None:
+        with self._c:
+            self._photo = jpeg
+            self._c.notify_all()
+            self._c.wait_for(lambda: self._photo is not jpeg, wait)
+
+    def photos(self) -> Iterator[tuple[str, np.ndarray | None]]:
+        while True:
+            with self._c:
+                while self._photo is None:
+                    if not self._c.wait(3.0):
+                        self._status = {"state": "off", "text": "Camera is off"}
+                data, self._photo = self._photo, None
+                self._c.notify_all()
+            a = np.frombuffer(data, np.uint8)
+            yield "", cv2.imdecode(a, cv2.IMREAD_COLOR) if a.size else None
+
+    def set_mode(self, mode: str) -> bool:
+        if mode not in ("inspect", "teach"):
+            return False
+        with self._c:
+            self.mode = mode
+            self._status = {"state": "wait", "text": "Place a good board" if mode == "teach" else "Place a board"}
+        return True
+
+    def say(self, state: str, text: str) -> None:
+        with self._c:
+            self._status = {"state": state, "text": text}
+
+    def saw(self, v: View) -> None:
+        """Guidance while nothing is being judged. The last verdict stays up until the board is taken away."""
+        with self._c:
+            shown = self._status["state"] in ("PASS", "REJECT", "ESCALATE", "taught", "refused")
+            if v.sheet is None:
+                self._status = {"state": "wait", "text": "Place a good board" if self.mode == "teach" else "Place a board"}
+            elif not shown:
+                self._status = {"state": "hold", "text": v.problem or "Hold still"}
+
+    def teach(self, v: View) -> bool:
+        ok, text = teach(v, self.sheets)
+        self.say("taught" if ok else "refused", text)
+        return ok
+
+    def status(self) -> dict:
+        with self._c:
+            s = dict(self._status, mode=self.mode)
+        s["taught"] = sorted(int(p.stem[5:]) for p in self.sheets.glob("board*.png") if p.stem[5:].isdigit())
+        return s
+
+
+def teach(v: View, folder: Path) -> tuple[bool, str]:
+    """Keep a known-good board as the reference for its number."""
+    if v.img is None:
+        return False, f"Not saved: {v.problem}"
+    if v.sheet % 2:
+        return False, f"Not saved: {v.name} is the defective print"
+    p = golden_path(folder, v.board)
+    again = p.exists()
+    folder.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(p), v.img):
+        return False, f"Not saved: cannot write {p}"
+    return True, f"Board {v.board} {'learned again' if again else 'learned'}"

@@ -10,12 +10,15 @@ import json
 import re
 import select
 import shlex
+import signal
 import subprocess
 import tempfile
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from ..cores import pin
 
 
 @dataclass
@@ -28,6 +31,7 @@ class RunnerConfig:
     seq_len: int = 1024               # must be <= the .pte's exported max_seq_length
     max_new_tokens: int = 160
     threads: int = 2
+    cores: str = "any"                # any | big | little, server mode only
     timeout_s: float = 90.0
 
 
@@ -105,6 +109,17 @@ class LlamaServer:
         line = self._read(None, deadline)
         if line != b"READY":
             raise subprocess.SubprocessError(f"llm_server: {line.decode(errors='replace')[:200]}")
+        if c.cores != "any":
+            pin(c.cores, self.p.pid)
+
+    def pause(self, on: bool) -> None:
+        """Freeze or continue the process, so a board being inspected gets the cores to itself."""
+        p = self.p
+        if p is not None and p.poll() is None:
+            try:
+                p.send_signal(signal.SIGSTOP if on else signal.SIGCONT)
+            except OSError:
+                pass
 
     def generate(self, prompt: str) -> tuple[str, dict]:
         prefix, suffix = (x.encode() for x in split_prefix(prompt))
@@ -145,6 +160,10 @@ class LlamaRunner:
     def close(self) -> None:
         if self.server:
             self.server.close()
+
+    def pause(self, on: bool) -> None:
+        if self.server:
+            self.server.pause(on)
 
     @property
     def enabled(self) -> bool:

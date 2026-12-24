@@ -21,6 +21,7 @@ import numpy as np
 from .agent.assistant import Advisor, AssistantConfig, QCAssistant
 from .agent.runner import LlamaRunner, RunnerConfig
 from .classify import DefectClassifier
+from .cores import pin
 from .gate import ESCALATE, PASS, REJECT, Calibration, SeverityConfig, grade
 from .localize import LocalizeConfig, Region, localize
 from .reference import RefConfig, RefModel, inspect_pair
@@ -42,6 +43,14 @@ class ProductConfig:
 
 
 @dataclass
+class RuntimeConfig:
+    """How vision shares the CPU with Llama. `nirikshak tune-station` finds these for a phone."""
+    vision_threads: int = 0       # 0: OpenCV decides
+    vision_cores: str = "any"     # any | big | little
+    pause_llm: bool = False       # freeze Llama while a board is inspected
+
+
+@dataclass
 class Config:
     localize: LocalizeConfig = field(default_factory=LocalizeConfig)
     reference: RefConfig = field(default_factory=RefConfig)
@@ -49,6 +58,7 @@ class Config:
     validity: ValidityConfig = field(default_factory=ValidityConfig)
     runner: RunnerConfig = field(default_factory=RunnerConfig)
     product: ProductConfig = field(default_factory=ProductConfig)
+    runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     advisor_variant: str = "llm_explain"
     max_tool_rounds: int = 1
     calibration: str = "calibration.json"
@@ -64,7 +74,7 @@ class Config:
         if not path:
             return c
         d = tomllib.loads(Path(path).read_text())
-        for sect in ("localize", "reference", "severity", "validity", "runner", "product"):
+        for sect in ("localize", "reference", "severity", "validity", "runner", "product", "runtime"):
             obj = getattr(c, sect)
             for k, v in d.pop(sect, {}).items():
                 if not hasattr(obj, k):
@@ -93,6 +103,12 @@ class Result:
 class Inspector:
     def __init__(self, cfg: Config, store: Store | None = None, advise: bool = True):
         self.cfg = cfg
+        if cfg.runtime.vision_cores != "any":
+            pin(cfg.runtime.vision_cores)          # before OpenCV starts its threads, which inherit it
+        if cfg.runtime.vision_threads:
+            cv2.setNumThreads(1)                   # drops the old thread pool
+            cv2.setNumThreads(cfg.runtime.vision_threads)
+        self.llm = None                            # what to pause
         self.calib = Calibration.load(cfg.calibration)
         self.clf = DefectClassifier(cfg.classifier_onnx or None, cfg.classifier_labels or None)
         self.store = store or Store(cfg.db)
@@ -108,6 +124,7 @@ class Inspector:
                                cfg=AssistantConfig(variant=cfg.advisor_variant, max_tool_rounds=cfg.max_tool_rounds),
                                product={"product": p.name, "customer_class": p.customer_class, "station": p.station})
             self.advisor = Advisor(asst)
+            self.llm = asst.runner
             self.advisor.start(self.store.set_advice)
 
     def _reference(self, img: np.ndarray) -> tuple[str, float, float, list[Region], dict]:
@@ -129,6 +146,15 @@ class Inspector:
         return decision, top, top, regions, info
 
     def inspect(self, img: np.ndarray | None, frame: str = "", problem: str = "", pre_ms: dict | None = None) -> Result:
+        if not (self.llm and self.cfg.runtime.pause_llm):
+            return self._inspect(img, frame, problem, pre_ms)
+        self.llm.pause(True)
+        try:
+            return self._inspect(img, frame, problem, pre_ms)
+        finally:
+            self.llm.pause(False)
+
+    def _inspect(self, img: np.ndarray | None, frame: str, problem: str, pre_ms: dict | None) -> Result:
         """`problem`: the camera step already found the photo unusable. `pre_ms`: time spent there, added to the total."""
         t0 = time.perf_counter() - sum((pre_ms or {}).values()) / 1e3
         stages, why = {}, problem

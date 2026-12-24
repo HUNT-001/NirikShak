@@ -97,7 +97,7 @@ Two independent pipelines, as PS 5 asks:
 
 1. **Pick the format that has an Arm kernel, not the popular one.** In llama.cpp, KleidiAI accelerates `Q4_0`/`Q8_0` but not the widely shipped `Q4_K_M`, so the 8-bit model prefilled **2.3× faster** than the 4.5-bit one (67.4 vs 29.3 tok/s). For Nirikshak I applied the same rule and measured both kernel sets on the phone. This time XNNPACK's own dot-product kernels won, because the Dimensity 6360 has no `i8mm`. The lesson is to measure on the device, not to assume.
 2. **Mobile speed numbers drift, so label them.** Anvil measured a **−44% drift** in the *same* configuration within one 25-minute session. Here, headline claims rest on deterministic quantities (F1, mAP, model size, safety), and speed is reported as within-session comparisons. For example, the same Llama run decodes at 17.7 tok/s normally and 13.0 tok/s while the screen is being recorded.
-3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. The same agent drives `nirikshak tune-llm` (`make tune-mock` runs it offline).
+3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. Here the method is applied to the whole station: `nirikshak tune-station` searches how vision and Llama should share the phone's cores, under hard limits (same decisions, advice in time), and confirms the winner against the default in alternating runs. Phone results are pending. `nirikshak tune-llm`, a simpler search over ExecuTorch export options, has only been run on a mock so far.
 
 ## Reproducibility: how every result here was produced
 
