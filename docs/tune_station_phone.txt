@@ -1,0 +1,54 @@
+OnePlus N6 (Dimensity 6360), 24 Dec 2026, commit 5cf64cc
+$ nirikshak --config configs/phone.toml tune-station --source ~/pairs
+cores: big [6, 7], little [0, 1, 2, 3, 4, 5]; 20 of 162 settings, roughly 12 min. Keep the screen on and other apps closed.
+  1   239.4 ms (1.00x)  advice  2.1 s  ok  vision 4 thread(s) on any, Llama 2 on any
+  2   123.5 ms (0.52x)  advice  3.2 s  ok  vision 1 thread(s) on big, Llama 1 on big, Llama paused during inspection
+  3   489.8 ms (2.05x)  advice 15.1 s  NO  vision 2 thread(s) on little, Llama 4 on little, Llama paused during inspection
+  4   451.3 ms (1.89x)  advice  2.6 s  ok  vision 1 thread(s) on any, Llama 1 on big
+  5   133.7 ms (0.56x)  advice  2.4 s  ok  vision 4 thread(s) on big, Llama 2 on big, Llama paused during inspection
+  6   120.8 ms (0.50x)  advice  2.2 s  ok  vision 1 thread(s) on big, Llama 2 on any, Llama paused during inspection
+  7   156.8 ms (0.83x)  advice  3.4 s  ok  vision 4 thread(s) on big, Llama 1 on any, Llama paused during inspection
+  8   120.1 ms (0.64x)  advice  7.6 s  NO  vision 1 thread(s) on big, Llama 2 on little, Llama paused during inspection
+  9   121.3 ms (0.64x)  advice  2.6 s  ok  vision 1 thread(s) on big, Llama 4 on big, Llama paused during inspection
+ 10   114.4 ms (0.61x)  advice  2.2 s  ok  vision 2 thread(s) on big, Llama 2 on big, Llama paused during inspection
+ 11   169.5 ms (0.90x)  advice  2.0 s  ok  vision 1 thread(s) on big, Llama 2 on any
+ 12   556.8 ms (2.96x)  advice 15.0 s  NO  vision 1 thread(s) on little, Llama 2 on big, Llama paused during inspection
+ 13   111.7 ms (0.25x)  advice  7.4 s  NO  vision 2 thread(s) on big, Llama 2 on any, Llama paused during inspection
+ 14   116.3 ms (0.26x)  advice  3.1 s  ok  vision 2 thread(s) on big, Llama 1 on big, Llama paused during inspection
+ 15   116.9 ms (0.26x)  advice  2.6 s  ok  vision 2 thread(s) on big, Llama 4 on big, Llama paused during inspection
+ 16   115.7 ms (0.25x)  advice  2.7 s  ok  vision 2 thread(s) on big, Llama 4 on any, Llama paused during inspection
+ 17   116.1 ms (0.25x)  advice  2.6 s  ok  vision 2 thread(s) on any, Llama 4 on any, Llama paused during inspection
+ 18   114.2 ms (0.25x)  advice  2.2 s  ok  vision 2 thread(s) on any, Llama 2 on any, Llama paused during inspection
+ 19   754.4 ms (3.07x)  advice 12.5 s  NO  vision 2 thread(s) on any, Llama 4 on big, Llama paused during inspection
+ 20   176.4 ms (0.72x)  advice  2.8 s  ok  vision 2 thread(s) on big, Llama 1 on big
+checking the winner against the default, in turn...
+{
+  "default": {
+    "vision_ms": 226.15,
+    "vision_p95": 285.48,
+    "advice_s": 2.55
+  },
+  "best": {
+    "vision_ms": 119.27,
+    "vision_p95": 135.98,
+    "advice_s": 2.19
+  },
+  "ratio_median": 0.571,
+  "ratio_range": [
+    0.485,
+    0.617
+  ],
+  "pairs": 5,
+  "same_decisions": true
+}
+
+best: vision 2 thread(s) on any, Llama 2 on any, Llama paused during inspection
+
+[runtime]
+vision_threads = 2
+vision_cores = "any"
+pause_llm = true
+
+[runner]
+threads = 2
+cores = "any"

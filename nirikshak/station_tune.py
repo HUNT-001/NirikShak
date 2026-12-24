@@ -9,7 +9,10 @@ setting that breaks a hard limit.
   goal       lowest mean inspection time while Llama is busy
   limits     every board gets the same decision as before, and advice takes no longer than --advice-limit seconds
   drift      phones slow down as they warm up, so the default setting is measured again every few tries and results are
-             compared as ratios to it; the winner is confirmed by alternating it with the default
+             compared as ratios to it. A default that suddenly looks different is measured three times, because one
+             disturbed default makes everything after it look good (seen on the first phone run)
+  finals     the three best are measured twice more in turn; of those within 3% the one closest to the default wins,
+             and it is then confirmed by alternating it with the default
 """
 from __future__ import annotations
 
@@ -84,10 +87,16 @@ def search(measure: Callable[[Setting], Sample], budget: int = 20, advice_limit:
         log(f"{len(rows):3d}  {m.vision_ms:6.1f} ms ({m.vision_ms / b.vision_ms:4.2f}x)  advice {m.advice_s:4.1f} s  "
             f"{'ok ' if ok else 'NO '} {describe(s)}")
 
+    def default_again() -> Sample:
+        m = measure(start)
+        if abs(np.log(m.vision_ms / st.median(d.vision_ms for d in drift))) > np.log(1.25):
+            m = sorted([m, measure(start), measure(start)], key=lambda x: x.vision_ms)[1]
+        return m
+
     add(start, base)
     while len(rows) < min(budget, len(grid)):
         if len(rows) % recheck == 0:
-            drift.append(measure(start))
+            drift.append(default_again())
         P = np.stack([_row(Setting(**r["setting"]), space) for r in rows])
         v, dv = _predict(P, np.log([r["ratio"] for r in rows]), X)
         a, _ = _predict(P, np.log([max(1e-3, r["advice_s"]) for r in rows]), X)
@@ -95,8 +104,21 @@ def search(measure: Callable[[Setting], Sample], budget: int = 20, advice_limit:
         cost = v - 0.5 * dv + 2.0 * np.maximum(0.0, a - np.log(advice_limit))
         i = min((i for i, s in enumerate(grid) if s not in seen), key=lambda i: cost[i])
         add(grid[i], measure(grid[i]))
-    good = [r for r in rows if r["feasible"]]
-    best = min(good, key=lambda r: r["ratio"]) if good else None
+    top = sorted((r for r in rows if r["feasible"]), key=lambda r: r["ratio"])[:3]
+    again: list[list[Sample]] = [[] for _ in top]
+    if len(top) > 1:
+        log("measuring the best three twice more...")
+        for order in (1, -1):
+            for i in range(len(top))[::order]:
+                again[i].append(measure(Setting(**top[i]["setting"])))
+    for r, m in zip(top, again, strict=True):
+        r["finals_ms"] = [x.vision_ms for x in m]
+        r["feasible"] = all(x.same for x in m) and (not m or st.mean(x.advice_s for x in m) <= advice_limit)
+    good = [r for r in top if r["feasible"]]
+    # ms of the finals alone: they ran back to back, so no ratio to an older default is needed
+    ms = [st.mean(r["finals_ms"]) if r["finals_ms"] else r["vision_ms"] for r in good]
+    near = [r for r, v in zip(good, ms, strict=True) if v <= 1.03 * min(ms)]
+    best = min(near, key=lambda r: sum(r["setting"][k] != v for k, v in asdict(start).items())) if near else None
     return {"best": best and best["setting"], "default": asdict(start), "evaluations": len(rows), "settings": len(grid),
             "drift": [round(b.vision_ms / base.vision_ms, 3) for b in drift], "advice_limit_s": advice_limit, "rows": rows}
 

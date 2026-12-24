@@ -80,14 +80,22 @@ Llama rescued some questions but doubled the wrong readings ("kal" became "this 
 
 ### Vision and Llama on the same cores
 
-`nirikshak tune-station` measures inspection time while Llama writes explanations without a break, one board every 0.5 s. It searches 162 settings (threads, core type, pausing Llama during an inspection) on a small budget. A setting is refused if any decision changes or if advice takes too long. The phone run is pending.
+`nirikshak tune-station` measures inspection time while Llama writes explanations without a break, one board every 0.5 s. It searches 162 settings (threads, core type, pausing Llama during an inspection) on a small budget. A setting is refused if any decision changes or if advice takes longer than 4 s.
 
-Rehearsal on a 2-core x86 machine with the real Llama, 7 settings measured, 9 boards, 2 alternating comparisons (too few for a claim, and that machine has no big and little cores):
+**OnePlus N6, 24 Dec 2026.** 20 settings measured, then the winner against the default, 5 alternating pairs of 24 inspections (9 different boards, repeated). Medians over the 5 runs:
 
-| | Mean inspection | p95 | Mean time per explanation |
+| Llama generating all the time | Mean inspection | p95 | Mean time per explanation |
 |---|---|---|---|
-| Default | 50.9 ms | 71.0 ms | 0.88 s |
-| Found: 2 vision threads, Llama paused during an inspection | 26.8 ms | 31.2 ms | 0.91 s |
+| Default (4 vision threads, 2 Llama threads, both running freely) | 226 ms | 285 ms | 2.55 s |
+| Found (2 vision threads, Llama paused during an inspection) | **119 ms** | **136 ms** | **2.19 s** |
+
+Pair by pair the new setting takes **0.57x** the time (range 0.49-0.62), so inspection under load is about 1.75x faster. All decisions were unchanged. Full log: [tune_station_phone.txt](tune_station_phone.txt).
+
+- **Pausing Llama is what helps.** The best setting without it reached 170 ms. With it, choosing big cores or any cores made no measurable difference (114.4 and 114.2 ms), so nothing is pinned.
+- **The slow cores are no use here.** Vision on the six A55s took 490-560 ms, and Llama on them 7.6 s per explanation.
+- **This is a worst case.** Llama talks without a break in this test. On a real line it is idle most of the time and the gain is smaller.
+- **The ratios printed for tries 13-18 (0.25x) are wrong.** The default was re-measured during a disturbance (about 450 ms instead of 240). The milliseconds and the final comparison do not use it. The tool now measures a suspicious default three times and re-measures the best three settings. That version has not run on the phone yet.
+- Not measured: energy, temperature, runs longer than about 12 minutes, or all 162 settings.
 
 ## 3. Training-free periodic mode (synthetic parts)
 

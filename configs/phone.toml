@@ -55,3 +55,9 @@ workdir = "/data/data/com.termux/files/home/llama"
 seq_len = 1024                     # must match the export's --max_seq_length
 max_new_tokens = 160
 threads = 2   # Dimensity 6360: 2 big A76 cores; the 6 little A55s slow decode
+cores = "any"
+
+[runtime]                          # found by `nirikshak tune-station` on the OnePlus N6, 24 Dec 2026
+vision_threads = 2
+vision_cores = "any"
+pause_llm = true                   # freeze Llama for the ~0.1 s a board is inspected

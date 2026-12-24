@@ -294,7 +294,7 @@ def cmd_tune_station(a: argparse.Namespace, cfg: Config) -> None:
         raise SystemExit(f"no *_test / *_temp image pairs in {a.source}")
     cores, n = clusters(), len(all_settings()) if a.all else a.budget
     print(f"cores: big {cores['big']}, little {cores['little']}; {n} of {len(all_settings())} settings, "
-          f"roughly {(n + n // 6 + 2 * a.pairs) * (a.boards * 0.5 + 10) / 60:.0f} min. Keep the screen on and other apps closed.")
+          f"roughly {(n + n // 6 + 6 + 2 * a.pairs) * (a.boards * 0.5 + 10) / 60:.0f} min. Keep the screen on and other apps closed.")
     probe = StationProbe(cfg, pairs, a.boards)
     r = {"cores": cores, **search(probe, n, a.advice_limit, log=lambda s: print(s, flush=True))}
     if r["best"]:

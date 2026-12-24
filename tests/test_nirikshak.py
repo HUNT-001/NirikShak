@@ -633,9 +633,24 @@ def test_station_search_finds_a_near_best_setting_on_a_small_budget():
         phone, n = _fake_phone(seed=seed)
         r = search(phone, budget=20)
         got = truth(Setting(**r["best"]), True)
-        assert got.advice_s <= 4.0 and got.vision_ms <= 1.1 * best and n[0] <= 24
+        assert got.advice_s <= 4.0 and got.vision_ms <= 1.1 * best and n[0] <= 32
     c = confirm(phone, Setting(**r["best"]))
     assert c["ratio_median"] < 0.75 and c["ratio_range"][1] < 1
+
+
+def test_one_disturbed_default_does_not_spoil_the_search():
+    from nirikshak.station_tune import Setting, search
+    phone, n = _fake_phone()
+    hits = []
+
+    def measure(s):
+        m = phone(s)
+        if s == Setting() and n[0] == 7:      # another app wakes up while the default is measured again
+            m.vision_ms *= 2
+            hits.append(1)
+        return m
+    r = search(measure, budget=20)
+    assert hits and max(r["drift"]) < 1.4
 
 
 def test_station_search_never_picks_a_setting_that_changes_a_decision():
