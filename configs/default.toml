@@ -28,6 +28,8 @@ min_px = 4
 merge = 7
 win = 16
 copper_dark = true
+flatten = true                     # follow gently bent paper and lens distortion
+novel_px = 60                      # a difference this big that no known type explains goes to a person
 patch = 8
 
 [validity]                         # unusable photo -> ESCALATE with a reason, never judged

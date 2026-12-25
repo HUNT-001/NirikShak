@@ -17,8 +17,11 @@ import cv2
 import numpy as np
 
 SIZE = 640                 # board image side in px, the scale the defect model was trained on
+PAD = 10                   # px of bare margin kept around the board, so copper at its edge is compared like any other
+MIN_SIDE = 480             # smallest board side in the photo, px; a reference photo needs SIZE
 BOARD_MM, MARK_MM, GAP_MM = 150.0, 16.0, 6.0
 MAX_SHEETS = 12            # 50 marker ids / 4
+MAX_BEND = 14.0           # marker corners this far (board px) from a flat sheet: too bent to follow
 MIN_FOCUS = 0.17           # edge steepness of the straightened board; simulated photos: 0.31 sharp, 0.13 badly blurred
 
 
@@ -28,6 +31,7 @@ class View:
     img: np.ndarray | None = None     # rectified grey board, None if it could not be made
     problem: str = ""
     corners: np.ndarray | None = None  # board corners in the photo, 4x2
+    side: float = 0.0                 # shortest board side in the photo, px
 
     @property
     def board(self) -> int | None:
@@ -53,7 +57,7 @@ def dictionary():
 def flatten_light(g: np.ndarray, block: int = 40) -> np.ndarray:
     """Divide by the paper white around each point (bright percentile per block, smoothed)."""
     h, w = g.shape
-    ny, nx = h // block, w // block
+    ny, nx = h // block, w // block     # a remainder smaller than a block takes its neighbour's white
     cells = g[:ny * block, :nx * block].reshape(ny, block, nx, block).swapaxes(1, 2).reshape(ny, nx, -1)
     white = np.percentile(cells, 95, axis=2).astype(np.float32)
     # A block that is all copper has no paper in it: let its neighbours speak for it.
@@ -103,20 +107,21 @@ class Rectifier:
         fit = cv2.perspectiveTransform(src[None], H)[0] - dst
         box = np.float32([[0, 0], [SIZE, 0], [SIZE, SIZE], [0, SIZE]])
         corners = cv2.perspectiveTransform(box[None], np.linalg.inv(H))[0]
-        if np.abs(fit).max() > 6.0:
+        if np.abs(fit).max() > MAX_BEND:
             return View(s, problem="board is bent or not flat", corners=corners)
         if corners.min() < 0 or (corners > (g.shape[1] - 1, g.shape[0] - 1)).any():
             return View(s, problem="part of the board is outside the photo", corners=corners)
         sides = np.linalg.norm(corners - np.roll(corners, 1, 0), axis=1)
-        if sides.min() < 0.75 * SIZE:
+        if sides.min() < MIN_SIDE:
             return View(s, problem="board too small in the photo, move the camera closer", corners=corners)
         # Warp at twice the size and average down, so a sharp high-resolution photo does not alias.
-        big = cv2.warpPerspective(g, np.diag([2.0, 2.0, 1.0]) @ H, (2 * SIZE, 2 * SIZE), flags=cv2.INTER_LINEAR,
-                                  borderMode=cv2.BORDER_REPLICATE)
-        img = flatten_light(cv2.resize(big, (SIZE, SIZE), interpolation=cv2.INTER_AREA))
+        out = SIZE + 2 * PAD
+        big = cv2.warpPerspective(g, np.float64([[2, 0, 2 * PAD], [0, 2, 2 * PAD], [0, 0, 1]]) @ H, (2 * out, 2 * out),
+                                  flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        img = flatten_light(cv2.resize(big, (out, out), interpolation=cv2.INTER_AREA))
         if focus(img) < MIN_FOCUS:  # absolute check: a blurred golden image would hide a blurred photo
             return View(s, problem="out of focus or moving", corners=corners)
-        return View(s, img, corners=corners)
+        return View(s, img, corners=corners, side=float(sides.min()))
 
 
 def placements(frames: Iterable[tuple[str, np.ndarray | None]], rect: Rectifier | None = None, still_px: float = 6.0,

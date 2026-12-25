@@ -7,7 +7,7 @@ Six DeepPCB test boards, each printed as a good (A) and a defective (B) sheet: [
 1. Four square markers around the board give its number, position, turn, tilt and scale. Three are enough if the whole board is in view.
 2. The photo is straightened to 640 x 640 and divided by the local paper white, which removes shadows and uneven light.
 3. Out of focus, cut off, two boards at once, too far away, bent, or an untaught board: ESCALATE with the reason, never PASS.
-4. The straightened photo then goes through the same golden-image inspection as before. Nothing was retrained.
+4. The straightened photo then goes through the same golden-image inspection as before. Nothing was retrained. A smooth bend of the paper or lens is followed first; big differences of an unknown kind go to a person.
 
 With a live camera each board is judged once, when it has been still for two frames. An empty table is ignored.
 
@@ -40,14 +40,38 @@ nirikshak --config configs/phone.toml run --source http://CAMERA/shot.jpg --shee
 
 | Simulated setup | Good boards | Defective boards | Defects found |
 |---|---|---|---|
-| steady rig, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 235 / 236 |
+| steady rig, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 236 / 236 |
 | tilted 15 deg, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 235 / 236 |
 | tilted 30 deg, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 234 / 236 |
 | strong side light, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 236 / 236 |
 | strong lens distortion, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 235 / 236 |
-| slightly out of focus, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 232 / 236 |
+| slightly out of focus, 1080p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 235 / 236 |
 | clearly out of focus, 1080p | 0 pass, 0 reject, 24 escalate | 0 reject, 0 pass, 24 escalate | not judged |
-| 720p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 235 / 236 |
+| 720p | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 236 / 236 |
 | steady rig, 12 MP | 24 pass, 0 reject, 0 escalate | 24 reject, 0 pass, 0 escalate | 234 / 236 |
 
 Not simulated: glossy reflections, paper curl, printer streaks, a hand in the picture, autofocus hunting.
+
+## Real photos of the printed sheets (24 Dec 2026): a development set
+
+70 hand-held photos of all 12 sheets, OnePlus N6, 12 MP: straight, turned, dim light, blurred, cut off, one with a pen across the board. Reproduce with `scripts/score_photos.py`; every photo is listed in [photos_24dec.json](photos_24dec.json).
+
+| | Result |
+|---|---|
+| Defective sheets, board readable (22) | **22 reject**, 0 pass; 229 of 230 defects found |
+| Good sheets, board readable (23, plus 6 used as references) | 18 pass, 5 to a person, 0 reject |
+| Not usable: markers cut off or blurred (19) | all to a person |
+
+**These numbers are optimistic.** The changes below were made while looking at these photos. The first version of the changes had only seen 44 of them; on the other 26 it gave: defective 2 of 2 rejected, good 3 pass, 2 to a person, 1 wrongly rejected. Fresh photos are needed for a fair figure. The defects were printed, not etched.
+
+What the photos showed, and what changed:
+
+- **Paper is not flat.** Lifted corners and folds move tracks by up to about 10 px, which looked like notches, spurs and cuts. `flatten_warp` follows the bend.
+- **Dim light is the main reason left.** 4 of the 5 good sheets sent to a person were taken in dim light, where 1 of 5 passed. In normal light 17 of 18 passed. The rig needs lamps.
+- **Copper at the edge of the board** was cut differently in each photo. 10 px of bare margin are now kept around it.
+- **An unknown defect was dismissed.** A 171 px long extra line got 0.25 from the model, because DeepPCB has no such defect. Differences of 60 solid px or more now go to a person.
+- **A small reference photo loses thin tracks**, so a reference must show the board at least 640 px wide.
+
+With each good photo in turn as the reference (224 comparisons): defective 110 of 110 rejected; good 92 pass, 16 to a person, 6 rejected.
+
+41 photos of assembled boards (Arduino, ESP32, STM32, Raspberry Pi and others, no markers) were also tried: the station sends all 41 to a person, and compared by force with each of the six references, 246 of 246 go to a person. Assembled boards are outside the scope.

@@ -485,13 +485,13 @@ def _sheet_photo(sheet, tilt=0.0, seed=0, board=None):
 
 
 def test_sheet_is_straightened_and_its_board_recognised():
-    from nirikshak.rectify import Rectifier
+    from nirikshak.rectify import PAD, Rectifier
     photo, board = _sheet_photo(5, tilt=120)
     v = Rectifier()(photo)
     assert (v.sheet, v.board, v.name, v.problem) == (5, 2, "board2B", "")
-    assert np.mean((v.img < 128) != (board < 128)) < 0.02          # right place, light evened out
+    assert np.mean((v.img[PAD:-PAD, PAD:-PAD] < 128) != (board < 128)) < 0.02   # right place, light evened out
     turned = Rectifier()(cv2.rotate(photo, cv2.ROTATE_180))
-    assert np.mean((turned.img < 128) != (board < 128)) < 0.02     # upside down makes no difference
+    assert np.mean((turned.img[PAD:-PAD, PAD:-PAD] < 128) != (board < 128)) < 0.02     # upside down makes no difference
 
 
 def test_unusable_sheet_photos_are_named_not_judged(tmp_path):
@@ -688,3 +688,46 @@ def test_core_clusters_and_pause(tmp_path):
     with pytest.raises(ZeroDivisionError):
         insp.inspect(None)
     assert Llm.calls == [True, False, True, False]      # always resumed, even after an error
+
+
+def _tracks():
+    b = np.full((660, 660), 255, np.uint8)
+    for i in range(60, 620, 60):
+        cv2.line(b, (40, i), (620, i), 0, 10)
+        cv2.line(b, (i, 40), (i, 300), 0, 6)
+    return b
+
+
+def test_bent_paper_is_followed_but_a_defect_is_not_bent_away():
+    from nirikshak.reference import flatten_warp
+    gold = _tracks()
+    bad = gold.copy()
+    cv2.rectangle(bad, (300, 410), (316, 432), 255, -1)       # a cut track
+    y, x = np.mgrid[0:660, 0:660].astype(np.float32)
+    u, v = x / 330 - 1, y / 330 - 1
+
+    def bend(im):
+        return cv2.remap(im, x + 3 * u * u - 2 * v, y + 3.5 * v * v * u, cv2.INTER_LINEAR, borderValue=255)
+    test = cv2.GaussianBlur(bend(bad), (0, 0), 1)
+    flat = flatten_warp(test, gold)
+    wrong = (test < 128) != (flat < 128)
+    before = np.mean((test < 128) != (gold < 128))
+    assert before > 0.02 and wrong.mean() < 0.25 * before
+    assert wrong[395:450, 285:335].sum() > 120                # the cut is still there
+
+
+def test_big_unknown_difference_goes_to_a_person():
+    from nirikshak.reference import Candidate, solid_px
+    f = np.zeros(26, np.float32)
+    f[1], f[16] = np.log1p(500), 0.8
+    assert solid_px(Candidate((0, 0, 1, 1), f)) == 400
+    cfg = Config(db=":memory:")
+    cfg.product.ref_model = "models/deeppcb_ref"
+    insp = Inspector(cfg, advise=False)
+    insp.template = _tracks()
+    test = insp.template.copy()
+    cv2.line(test, (330, 330), (620, 336), 0, 5)              # a long stray line between two tracks
+    insp.ref_model.predict = lambda cs: [setattr(c, "conf", 0.05) or setattr(c, "label", "spur") for c in cs]
+    r = insp.inspect(test)
+    assert r.decision == ESCALATE and r.regions[0].label == "unclassified"
+    assert insp.inspect(insp.template.copy()).decision == PASS

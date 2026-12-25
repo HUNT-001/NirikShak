@@ -134,6 +134,9 @@ class Inspector:
         if info["invalid"]:
             return ESCALATE, 0.0, 0.0, [], info
         H, W = img.shape[:2]
+        for c in info.get("novel", ()):
+            c.label, c.conf = "unclassified", p.escalate_conf      # enough to ask a person, never enough to reject
+        cands = [*cands, *info.get("novel", ())]
         regions = []
         for c in sorted(cands, key=lambda c: -c.conf):
             x1, y1, x2, y2 = c.box

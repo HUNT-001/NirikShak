@@ -87,7 +87,7 @@ def _judge(t: np.ndarray, r: np.ndarray) -> tuple[str, list]:
     if info["invalid"]:
         return "INVALID", []
     top = max((c.conf for c in cs), default=0.0)
-    return (REJECT if top >= p.reject_conf else ESCALATE if cs else PASS), cs
+    return (REJECT if top >= p.reject_conf else ESCALATE if cs or info["novel"] else PASS), cs
 
 
 def _test_job(job: tuple) -> dict:

@@ -37,11 +37,13 @@ class RefConfig:
     tol: int = 3            # tolerance kernel (px); 3 keeps tiny defects, the classifier removes noise
     min_px: int = 4         # raw differing pixels per candidate
     merge: int = 7          # fragments closer than this merge into one candidate
+    novel_px: int = 60      # a difference this big that the model calls harmless still goes to a person; 0 = off
     win: int = 16           # context margin around a candidate for topology features
     copper_dark: bool = True  # DeepPCB: copper is black on white
     ecc_iters: int = 40
     ecc_good: float = 0.98  # good enough: do not also try the opposite shift direction
     ecc_scale: float = 0.5  # run ECC at this scale for speed, then lift the warp
+    flatten: bool = True    # follow gentle bending after the affine fit (paper, lens)
     patch: int = 8          # >0: append patch x patch appearance maps to the features
 
 
@@ -87,6 +89,55 @@ def align_warp(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.nd
     warped = cv2.warpAffine(_gray(ref), best_W, (t.shape[1], t.shape[0]),
                             flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
     return warped, float(best_cc), best_W
+
+
+def flatten_warp(test: np.ndarray, ref: np.ndarray, max_shift: float = 16.0) -> np.ndarray:
+    """Bend `ref` (already roughly aligned) onto `test` with one smooth polynomial surface for x and one for y.
+
+    Paper is never quite flat and lenses bend straight lines, which moves tracks by a few px in places. The surfaces
+    (cubic, then degree 5: 42 numbers for the whole board) are fitted to all edges at once by robust Gauss-Newton, so a
+    defect, which is local, cannot be bent away. The first pass is blurred more, to catch shifts wider than a track.
+    """
+    h, w = test.shape
+    half = [cv2.resize(i, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) for i in (test, ref)]
+    n = 41                                             # the surface is smooth: a coarse grid of it is enough
+    X, Y = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n))
+    grid = np.zeros((n * n, 2), np.float32)            # shift at the grid points, half-scale px
+
+    def basis(x: np.ndarray, y: np.ndarray, deg: int) -> np.ndarray:
+        return np.stack([x ** i * y ** j for i in range(deg + 1) for j in range(deg + 1 - i)], -1).astype(np.float32)
+
+    def at(f: np.ndarray, x: np.ndarray, y: np.ndarray, hh: float, ww: float) -> np.ndarray:
+        return cv2.remap(f.reshape(n, n).astype(np.float32), (x * ((n - 1) / ww)).astype(np.float32),
+                         (y * ((n - 1) / hh)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+    for deg, blur, iters in ((3, 3.0, 5), (3, 1.5, 4), (5, 1.5, 5)):
+        t, r = (cv2.GaussianBlur(i, (0, 0), blur).astype(np.float32) for i in half)
+        gx, gy = (cv2.Sobel(t, cv2.CV_32F, *o, ksize=3) / 8 for o in ((1, 0), (0, 1)))
+        ys, xs = np.nonzero(np.hypot(gx, gy) > 6)
+        if len(xs) < 500:
+            return ref
+        keep = np.random.default_rng(0).permutation(len(xs))[:12000]
+        ys, xs = ys[keep], xs[keep]
+        B = basis(xs / (w / 4) - 1, ys / (h / 4) - 1, deg)
+        A = np.concatenate([gx[ys, xs, None] * B, gy[ys, xs, None] * B], 1)
+        x0, y0 = (a.reshape(1, -1).astype(np.float32) for a in (xs, ys))
+        sx, sy = (at(grid[:, k], x0, y0, h / 2, w / 2) for k in (0, 1))
+        p = np.zeros((2, B.shape[1]), np.float32)
+        for _ in range(iters):
+            e = t[ys, xs] - cv2.remap(r, x0 + sx + (B @ p[0])[None], y0 + sy + (B @ p[1])[None], cv2.INTER_LINEAR,
+                                      borderMode=cv2.BORDER_REPLICATE)[0]
+            wt = np.minimum(1.0, 15.0 / np.maximum(np.abs(e), 1e-3))
+            d = np.linalg.solve(A.T @ (A * wt[:, None]) + 50.0 * np.eye(A.shape[1]), A.T @ (wt * e))
+            p += d.reshape(2, -1).astype(np.float32)
+            if np.abs(d).max() < 0.02:
+                break
+        grid += basis(X.ravel(), Y.ravel(), deg) @ p.T
+    if 2 * np.abs(grid).max() > max_shift:             # not gentle bending: leave it to the validity checks
+        return ref
+    gu, gv = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    fx, fy = (2 * at(grid[:, k], gu, gv, h, w) for k in (0, 1))
+    return cv2.remap(ref, gu + fx, gv + fy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
 
 def _copper(gray: np.ndarray, dark: bool) -> np.ndarray:
@@ -184,6 +235,11 @@ def candidates(test: np.ndarray, ref_aligned: np.ndarray, cfg: RefConfig) -> lis
     return out
 
 
+def solid_px(c: Candidate) -> int:
+    """Differing px that survive a 3x3 opening: real area, not the thin rim left by a small misalignment."""
+    return int(round(float(np.expm1(c.feat[1]) * c.feat[16])))
+
+
 def iou(a, b) -> float:
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
@@ -272,6 +328,8 @@ def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg:
     if gate and (why := check_image(test, ref, gate)):
         return [], {"ecc_cc": -1.0, "n_candidates": 0, "invalid": why}
     warped, cc, W = align_warp(test, ref, cfg)
+    if cfg.flatten:
+        warped = flatten_warp(test, warped)
     if gate and (why := check_alignment(test, warped, _copper(test, cfg.copper_dark), _copper(warped, cfg.copper_dark),
                                         cc, W, gate)):
         return [], {"ecc_cc": cc, "n_candidates": 0, "invalid": why}
@@ -280,10 +338,13 @@ def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg:
     t2 = time.perf_counter()
     if model is not None:
         model.predict(cs)
+        # The model only knows the six DeepPCB defect types. A long extra line on a real print scored 0.25 "defect".
+        novel = [c for c in cs if c.conf < min_conf and cfg.novel_px and solid_px(c) >= cfg.novel_px]
         cs = [c for c in cs if c.label != "background" and c.conf >= min_conf]
     else:
+        novel = []
         for c in cs:
             c.out_box = RefModel().expand(c.box)
-    return cs, {"ecc_cc": cc, "n_candidates": len(cs), "invalid": None,
+    return cs, {"ecc_cc": cc, "n_candidates": len(cs), "invalid": None, "novel": novel,
                 "ms": {"align": (t1 - t0) * 1e3, "compare": (t2 - t1) * 1e3,
                        "classify": (time.perf_counter() - t2) * 1e3}}

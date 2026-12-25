@@ -6,7 +6,7 @@
   "defective": {
    "REJECT": 24
   },
-  "defects_found": 235,
+  "defects_found": 236,
   "defects_total": 236,
   "reasons": {}
  },
@@ -61,7 +61,7 @@
   "defective": {
    "REJECT": 24
   },
-  "defects_found": 232,
+  "defects_found": 235,
   "defects_total": 236,
   "reasons": {}
  },
@@ -76,7 +76,7 @@
   "defects_total": 0,
   "reasons": {
    "out of focus or moving": 47,
-   "only 2 of 4 corner markers visible": 1
+   "only 2 of 4 corner markers readable (cut off, covered or blurred)": 1
   }
  },
  "720p": {
@@ -86,7 +86,7 @@
   "defective": {
    "REJECT": 24
   },
-  "defects_found": 235,
+  "defects_found": 236,
   "defects_total": 236,
   "reasons": {}
  },

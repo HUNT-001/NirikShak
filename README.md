@@ -26,8 +26,9 @@
 
 | | Result |
 |---|---|
-| **DeepPCB** (official split, 500 images, 3,140 defects) | **0.942 F1 · 0.950 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 F1 (quoted, not re-run) |
-| **Board groups never seen in training** (332 of those images) | **0.940 F1 · 0.949 mAP** |
+| **DeepPCB** (official split, 500 images, 3,140 defects) | **0.952 F1 · 0.957 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 F1 (quoted, not re-run) |
+| **Board groups never seen in training** (332 of those images) | **0.953 F1 · 0.957 mAP** |
+| **Real phone photos of printed boards** (70 hand-held, 12 sheets; development set) | 22 of 22 readable defective sheets rejected, **0 passed**; good sheets 18 pass, 5 to a person, 0 rejected ([details](docs/CAMERA.md)) |
 | **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |
 | **Vision on the phone** | **123 ms** median inspection, 177–184 ms p95; **7.1 boards/s** for the whole loop including reading and logging (200 boards per run, runs 2 and 3 of 3; run 1: 129 / 267 ms, 6.4 boards/s). Same decision counts as the laptop |
 | **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |

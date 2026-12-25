@@ -12,7 +12,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .rectify import View, golden_path
+from .rectify import SIZE, View, golden_path
 
 MAX_PHOTO = 12_000_000
 
@@ -81,6 +81,8 @@ def teach(v: View, folder: Path) -> tuple[bool, str]:
         return False, f"Not saved: {v.problem}"
     if v.sheet % 2:
         return False, f"Not saved: {v.name} is the defective print"
+    if v.side < SIZE:   # thin tracks fade in a small photo, and a faded track in the reference hides or invents defects
+        return False, f"Not saved: move closer, a reference needs the board at least {SIZE} px wide (now {v.side:.0f})"
     p = golden_path(folder, v.board)
     again = p.exists()
     folder.mkdir(parents=True, exist_ok=True)

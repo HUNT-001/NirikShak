@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from nirikshak.pipeline import Config, Inspector
-from nirikshak.rectify import Rectifier
+from nirikshak.rectify import PAD, Rectifier
 from nirikshak.reference import iou
 
 # long side px, tilt deg, light falloff (share lost at the dark edge), blur sigma px, noise, barrel distortion
@@ -70,10 +70,10 @@ def shoot(page: np.ndarray, rng: np.random.Generator, px: int, tilt: float, fall
 
 def score(res, defects: list[dict]) -> int:
     """True defects that have a found region on them."""
-    def grow(b, m=8):
-        return (b[0] - m, b[1] - m, b[2] + m, b[3] + m)
+    def grow(b, m=8, o=0):
+        return (b[0] - m + o, b[1] - m + o, b[2] + m + o, b[3] + m + o)
     found = [grow((r.bbox[0], r.bbox[1], r.bbox[0] + r.bbox[2], r.bbox[1] + r.bbox[3])) for r in res.regions]
-    return sum(any(iou(grow(d["box"], 0), f) > 0.1 for f in found) for d in defects)
+    return sum(any(iou(grow(d["box"], 0, PAD), f) > 0.1 for f in found) for d in defects)
 
 
 def main() -> None:

@@ -1,0 +1,719 @@
+{
+ "photos": 70,
+ "references": 6,
+ "good sheets, judged": {
+  "PASS": 18,
+  "ESCALATE": 5
+ },
+ "defective sheets, judged": {
+  "REJECT": 22
+ },
+ "true defects found": [
+  229,
+  230
+ ],
+ "sent to a person, photo not usable": {
+  "no board markers in the photo": 6,
+  "only 2 of 4 corner markers readable (cut off, covered or blurred)": 10,
+  "only 1 of 4 corner markers readable (cut off, covered or blurred)": 3
+ },
+ "rows": [
+  {
+   "photo": "IMG20261224221532.jpg",
+   "sheet": "board1A",
+   "side": 2110,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224221551.jpg",
+   "sheet": "board2A",
+   "side": 2046,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224221612.jpg",
+   "sheet": "board3A",
+   "side": 2112,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224221643.jpg",
+   "sheet": "board4A",
+   "side": 2050,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224221845.jpg",
+   "sheet": "board5A",
+   "side": 2160,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224222357.jpg",
+   "sheet": "board0A",
+   "side": 2039,
+   "decision": "reference"
+  },
+  {
+   "photo": "IMG20261224222433.jpg",
+   "sheet": "board1A",
+   "side": 2168,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224222505.jpg",
+   "sheet": "board2A",
+   "side": 2205,
+   "decision": "ESCALATE",
+   "reason": "",
+   "found": [
+    "open 0.47"
+   ]
+  },
+  {
+   "photo": "IMG20261224222533.jpg",
+   "sheet": "board3A",
+   "side": 2203,
+   "decision": "ESCALATE",
+   "reason": "",
+   "found": [
+    "mousebite 0.39",
+    "spur 0.39"
+   ]
+  },
+  {
+   "photo": "IMG20261224222618.jpg",
+   "sheet": "board4A",
+   "side": 2209,
+   "decision": "ESCALATE",
+   "reason": "",
+   "found": [
+    "mousebite 0.38",
+    "spur 0.42"
+   ]
+  },
+  {
+   "photo": "IMG20261224222646.jpg",
+   "sheet": "board5A",
+   "side": 2190,
+   "decision": "ESCALATE",
+   "reason": "",
+   "found": [
+    "open 0.39",
+    "mousebite 0.42",
+    "spur 0.47"
+   ]
+  },
+  {
+   "photo": "IMG20261224223020.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224223208.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224223233.jpg",
+   "sheet": "board2B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224223431.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224223647.jpg",
+   "sheet": "board1B",
+   "side": 2057,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "open 1.00",
+    "open 0.99",
+    "short 0.99"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224223713.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224223728.jpg",
+   "sheet": "board3A",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224223854.jpg",
+   "sheet": "board4B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 1 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224223921.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224224003.jpg",
+   "sheet": "no-board",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "no board markers in the photo"
+  },
+  {
+   "photo": "IMG20261224224101.jpg",
+   "sheet": "board5A",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 1 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224224456.jpg",
+   "sheet": "board5B",
+   "side": 2176,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 0.99",
+    "short 0.97",
+    "open 0.65",
+    "open 0.49"
+   ],
+   "true_found": 8,
+   "true_total": 8
+  },
+  {
+   "photo": "IMG20261224224617.jpg",
+   "sheet": "board5B",
+   "side": 2222,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.97",
+    "open 0.71",
+    "open 0.58"
+   ],
+   "true_found": 8,
+   "true_total": 8
+  },
+  {
+   "photo": "IMG20261224224632.jpg",
+   "sheet": "board4B",
+   "side": 2220,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 1.00",
+    "short 1.00",
+    "open 0.99",
+    "short 0.99"
+   ],
+   "true_found": 9,
+   "true_total": 9
+  },
+  {
+   "photo": "IMG20261224224651.jpg",
+   "sheet": "board1B",
+   "side": 2127,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.99",
+    "open 0.99",
+    "open 0.97"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224224710.jpg",
+   "sheet": "board3B",
+   "side": 2266,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 0.99",
+    "short 0.99",
+    "open 0.95",
+    "open 0.73"
+   ],
+   "true_found": 9,
+   "true_total": 9
+  },
+  {
+   "photo": "IMG20261224224723.jpg",
+   "sheet": "board2B",
+   "side": 2150,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 0.93",
+    "short 0.92",
+    "open 0.73",
+    "short 0.62"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224224750.jpg",
+   "sheet": "board0B",
+   "side": 2176,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 0.99",
+    "short 0.99",
+    "short 0.99",
+    "short 0.99"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224225057.jpg",
+   "sheet": "board0B",
+   "side": 1955,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.99",
+    "short 0.99",
+    "short 0.99"
+   ],
+   "true_found": 12,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224225126.jpg",
+   "sheet": "board0B",
+   "side": 1862,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 1.00",
+    "open 0.99",
+    "short 0.99",
+    "short 0.99"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224225241.jpg",
+   "sheet": "board2B",
+   "side": 1850,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 0.95",
+    "short 0.59",
+    "short 0.40",
+    "pin-hole 1.00"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224225245.jpg",
+   "sheet": "board2B",
+   "side": 1792,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 0.97",
+    "open 0.97",
+    "short 0.59",
+    "short 0.59"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224225249.jpg",
+   "sheet": "board2B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225301.jpg",
+   "sheet": "board1B",
+   "side": 1873,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "open 1.00",
+    "short 0.99",
+    "open 0.98"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224225304.jpg",
+   "sheet": "board1B",
+   "side": 1778,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.99",
+    "open 0.99",
+    "open 0.98"
+   ],
+   "true_found": 10,
+   "true_total": 10
+  },
+  {
+   "photo": "IMG20261224225307.jpg",
+   "sheet": "board1B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225404.jpg",
+   "sheet": "board3B",
+   "side": 1731,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 0.99",
+    "short 0.98",
+    "open 0.69",
+    "open 0.69"
+   ],
+   "true_found": 9,
+   "true_total": 9
+  },
+  {
+   "photo": "IMG20261224225419.jpg",
+   "sheet": "board3B",
+   "side": 1729,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 0.99",
+    "short 0.99",
+    "short 0.97",
+    "open 0.96"
+   ],
+   "true_found": 9,
+   "true_total": 9
+  },
+  {
+   "photo": "IMG20261224225429.jpg",
+   "sheet": "board3B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 1 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225456.jpg",
+   "sheet": "board4B",
+   "side": 1952,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.99",
+    "open 0.94",
+    "open 0.93"
+   ],
+   "true_found": 9,
+   "true_total": 9
+  },
+  {
+   "photo": "IMG20261224225500.jpg",
+   "sheet": "board4B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225507.jpg",
+   "sheet": "board4B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225514.jpg",
+   "sheet": "board5B",
+   "side": 1990,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "short 0.97",
+    "open 0.81",
+    "open 0.52"
+   ],
+   "true_found": 8,
+   "true_total": 8
+  },
+  {
+   "photo": "IMG20261224225519.jpg",
+   "sheet": "board5B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225522.jpg",
+   "sheet": "board5B",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225811.jpg",
+   "sheet": "board5A",
+   "side": 1855,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224225825.jpg",
+   "sheet": "board5A",
+   "side": 1919,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224225837.jpg",
+   "sheet": "board5A",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224225851.jpg",
+   "sheet": "board4A",
+   "side": 1895,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224225854.jpg",
+   "sheet": "board4A",
+   "side": 1890,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224225923.jpg",
+   "sheet": "board4A",
+   "side": 2250,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230008.jpg",
+   "sheet": "board3A",
+   "side": 1857,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230011.jpg",
+   "sheet": "board3A",
+   "side": 1804,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230013.jpg",
+   "sheet": "board3A",
+   "side": 2221,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230028.jpg",
+   "sheet": "board1A",
+   "side": 1847,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230032.jpg",
+   "sheet": "board1A",
+   "side": 1737,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230036.jpg",
+   "sheet": "board1A",
+   "side": 0,
+   "decision": "ESCALATE",
+   "reason": "only 2 of 4 corner markers readable (cut off, covered or blurred)"
+  },
+  {
+   "photo": "IMG20261224230046.jpg",
+   "sheet": "board2A",
+   "side": 1813,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230051.jpg",
+   "sheet": "board2A",
+   "side": 1785,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230107.jpg",
+   "sheet": "board2A",
+   "side": 2147,
+   "decision": "ESCALATE",
+   "reason": "",
+   "found": [
+    "open 0.50"
+   ]
+  },
+  {
+   "photo": "IMG20261224230117.jpg",
+   "sheet": "board0B",
+   "side": 1757,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 0.99",
+    "open 0.99",
+    "short 0.99",
+    "short 0.98"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224230124.jpg",
+   "sheet": "board0B",
+   "side": 1831,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 1.00",
+    "short 1.00",
+    "short 0.99",
+    "short 0.99"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224230130.jpg",
+   "sheet": "board0B",
+   "side": 1747,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "open 1.00",
+    "open 0.99",
+    "short 0.99",
+    "short 0.99"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224230141.jpg",
+   "sheet": "board0B",
+   "side": 1729,
+   "decision": "REJECT",
+   "reason": "",
+   "found": [
+    "short 1.00",
+    "open 1.00",
+    "short 1.00",
+    "open 0.99"
+   ],
+   "true_found": 13,
+   "true_total": 13
+  },
+  {
+   "photo": "IMG20261224230200.jpg",
+   "sheet": "board0A",
+   "side": 1790,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230202.jpg",
+   "sheet": "board0A",
+   "side": 1660,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230218.jpg",
+   "sheet": "board0A",
+   "side": 1752,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG20261224230248.jpg",
+   "sheet": "board0A",
+   "side": 1652,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  },
+  {
+   "photo": "IMG_20261224_221733.jpg",
+   "sheet": "board0A",
+   "side": 2118,
+   "decision": "PASS",
+   "reason": "",
+   "found": []
+  }
+ ]
+}

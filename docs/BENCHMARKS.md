@@ -21,6 +21,8 @@ Reproduce: `make bench-deeppcb PCB=path/to/DeepPCB/PCBData`.
 - **template_free_auto**: lattice/texture mode with no golden image; DeepPCB boards are not periodic, so this is the expected weak case.
 - The italic row is the dataset authors' own supervised CNN on a GPU, quoted from their README; it is not re-run here.
 
+**25 Dec 2026: a flattening step was added** after the affine alignment (`flatten_warp`: one smooth surface per axis, 42 numbers for the whole board). It was built because real paper prints are not flat. On DeepPCB the test F1 goes from 0.942 to 0.952 (precision 0.933 to 0.945, recall 0.952 to 0.959). It was switched on because of the photos and because it does no harm in the leave-one-group-out check on trainval (0.9812 with and without it), not because of the test result. The test result of a first version was seen before that decision, so read the gain with care. The tables here and in the Phase 1 report were made without the step. On the same day a rule was added that sends big unexplained differences to a person: of 500 simulated good boards turned by 1 degree, 49 now go to a person instead of 25, and none is rejected.
+
 Per-type results, board groups never seen in training, and bad-photo tests are in [VALIDATION.md](VALIDATION.md). F1 there is 0.9422, not the 0.9428 above. About half of that gap comes from now counting regions at exactly the 0.5 threshold; the rest is not traced (the two runs used different machines).
 
 ## 2. QC assistant on 35 golden line situations
