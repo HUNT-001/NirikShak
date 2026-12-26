@@ -5,56 +5,56 @@
   "threshold_sweep_trainval_leave_one_group_out": [
     {
       "conf": 0.1,
-      "precision": 0.866,
+      "precision": 0.8677,
       "recall": 0.9887,
-      "f1": 0.9233
+      "f1": 0.9242
     },
     {
       "conf": 0.2,
-      "precision": 0.9337,
-      "recall": 0.9878,
-      "f1": 0.96
+      "precision": 0.9338,
+      "recall": 0.9875,
+      "f1": 0.9599
     },
     {
       "conf": 0.3,
-      "precision": 0.9609,
-      "recall": 0.9863,
-      "f1": 0.9734
+      "precision": 0.9617,
+      "recall": 0.9865,
+      "f1": 0.9739
     },
     {
       "conf": 0.4,
-      "precision": 0.9738,
-      "recall": 0.9837,
-      "f1": 0.9787
+      "precision": 0.9748,
+      "recall": 0.9841,
+      "f1": 0.9794
     },
     {
       "conf": 0.5,
-      "precision": 0.9811,
-      "recall": 0.9814,
-      "f1": 0.9812
+      "precision": 0.982,
+      "recall": 0.9818,
+      "f1": 0.9819
     },
     {
       "conf": 0.6,
-      "precision": 0.9881,
+      "precision": 0.9879,
       "recall": 0.9766,
-      "f1": 0.9823
+      "f1": 0.9822
     },
     {
       "conf": 0.7,
-      "precision": 0.9906,
-      "recall": 0.9662,
-      "f1": 0.9783
+      "precision": 0.9907,
+      "recall": 0.9657,
+      "f1": 0.978
     }
   ],
   "test": {
     "images": 500,
     "defects": 3140,
-    "precision": 0.9448,
-    "recall": 0.9586,
+    "precision": 0.945,
+    "recall": 0.9583,
     "f1": 0.9516,
-    "mAP": 0.9567,
-    "f1_macro": 0.9546,
-    "mAP50": 0.9424,
+    "mAP": 0.9566,
+    "f1_macro": 0.9548,
+    "mAP50": 0.9423,
     "f1_any_class": 0.9652
   },
   "test_groups_in_training": {
@@ -65,64 +65,64 @@
     "f1": 0.9489,
     "mAP": 0.9569,
     "f1_macro": 0.9546,
-    "mAP50": 0.9484,
+    "mAP50": 0.9494,
     "f1_any_class": 0.9669
   },
   "test_groups_never_in_training": {
     "images": 332,
     "defects": 2095,
-    "precision": 0.948,
-    "recall": 0.958,
+    "precision": 0.9485,
+    "recall": 0.9575,
     "f1": 0.953,
-    "mAP": 0.9568,
-    "f1_macro": 0.9545,
-    "mAP50": 0.9395,
+    "mAP": 0.9567,
+    "f1_macro": 0.9549,
+    "mAP50": 0.9387,
     "f1_any_class": 0.9644
   },
   "per_class": {
     "open": {
       "defects": 659,
-      "precision": 0.9224,
-      "f1": 0.93,
-      "ap": 0.9302,
+      "precision": 0.918,
+      "f1": 0.9263,
+      "ap": 0.9272,
       "recall": {
-        "k": 618,
+        "k": 616,
         "n": 659,
-        "rate": 0.9378,
-        "lo": 0.9167,
-        "hi": 0.9538
+        "rate": 0.9347,
+        "lo": 0.9133,
+        "hi": 0.9512
       }
     },
     "short": {
       "defects": 478,
-      "precision": 0.9651,
-      "f1": 0.9444,
-      "ap": 0.9206,
+      "precision": 0.9673,
+      "f1": 0.9477,
+      "ap": 0.9248,
       "recall": {
-        "k": 442,
+        "k": 444,
         "n": 478,
-        "rate": 0.9247,
-        "lo": 0.8975,
-        "hi": 0.9451
+        "rate": 0.9289,
+        "lo": 0.9022,
+        "hi": 0.9487
       }
     },
     "mousebite": {
       "defects": 586,
-      "precision": 0.8971,
-      "f1": 0.9238,
-      "ap": 0.9454,
+      "precision": 0.8969,
+      "f1": 0.9229,
+      "ap": 0.9436,
       "recall": {
-        "k": 558,
+        "k": 557,
         "n": 586,
-        "rate": 0.9522,
-        "lo": 0.9318,
-        "hi": 0.9667
+        "rate": 0.9505,
+        "lo": 0.9298,
+        "hi": 0.9653
       }
     },
     "spur": {
       "defects": 483,
-      "precision": 0.927,
-      "f1": 0.9495,
+      "precision": 0.9325,
+      "f1": 0.9524,
       "ap": 0.97,
       "recall": {
         "k": 470,
@@ -162,54 +162,54 @@
   "per_class_iou50": {
     "open": {
       "defects": 659,
-      "precision": 0.9,
-      "f1": 0.9074,
-      "ap": 0.9048,
+      "precision": 0.8942,
+      "f1": 0.9023,
+      "ap": 0.8994,
       "recall": {
-        "k": 603,
+        "k": 600,
         "n": 659,
-        "rate": 0.915,
-        "lo": 0.8913,
-        "hi": 0.934
+        "rate": 0.9105,
+        "lo": 0.8862,
+        "hi": 0.93
       }
     },
     "short": {
       "defects": 478,
-      "precision": 0.9367,
-      "f1": 0.9167,
-      "ap": 0.8918,
+      "precision": 0.9368,
+      "f1": 0.9178,
+      "ap": 0.8939,
       "recall": {
-        "k": 429,
+        "k": 430,
         "n": 478,
-        "rate": 0.8975,
-        "lo": 0.8671,
-        "hi": 0.9216
+        "rate": 0.8996,
+        "lo": 0.8694,
+        "hi": 0.9234
       }
     },
     "mousebite": {
       "defects": 586,
-      "precision": 0.8842,
-      "f1": 0.9106,
-      "ap": 0.9314,
+      "precision": 0.8841,
+      "f1": 0.9097,
+      "ap": 0.9297,
       "recall": {
-        "k": 550,
+        "k": 549,
         "n": 586,
-        "rate": 0.9386,
-        "lo": 0.9161,
-        "hi": 0.9553
+        "rate": 0.9369,
+        "lo": 0.9142,
+        "hi": 0.9538
       }
     },
     "spur": {
       "defects": 483,
-      "precision": 0.9132,
-      "f1": 0.9354,
-      "ap": 0.9561,
+      "precision": 0.9226,
+      "f1": 0.9422,
+      "ap": 0.9601,
       "recall": {
-        "k": 463,
+        "k": 465,
         "n": 483,
-        "rate": 0.9586,
-        "lo": 0.9369,
-        "hi": 0.973
+        "rate": 0.9627,
+        "lo": 0.9419,
+        "hi": 0.9763
       }
     },
     "copper": {
@@ -229,7 +229,7 @@
       "defects": 470,
       "precision": 0.985,
       "f1": 0.9819,
-      "ap": 0.977,
+      "ap": 0.9774,
       "recall": {
         "k": 460,
         "n": 470,
@@ -259,8 +259,8 @@
     ],
     "matrix": [
       [
-        20,
-        618,
+        22,
+        616,
         0,
         21,
         0,
@@ -268,19 +268,19 @@
         0
       ],
       [
-        25,
+        23,
         0,
-        442,
+        444,
         0,
         10,
         1,
         0
       ],
       [
-        23,
+        24,
         4,
         0,
-        558,
+        557,
         0,
         0,
         1
@@ -313,7 +313,7 @@
         461
       ]
     ],
-    "false_alarms": 133
+    "false_alarms": 132
   },
   "defective_boards": {
     "as captured": {
@@ -367,15 +367,15 @@
       "INVALID": 4
     },
     "rotated 3 deg": {
-      "PASS": 337,
+      "PASS": 335,
       "REJECT": 50,
-      "ESCALATE": 101,
+      "ESCALATE": 103,
       "INVALID": 12
     },
     "contrast halved": {
       "PASS": 492,
-      "REJECT": 1,
-      "ESCALATE": 4,
+      "REJECT": 2,
+      "ESCALATE": 3,
       "INVALID": 3
     },
     "noise, sd 10": {

@@ -126,7 +126,7 @@ Software is finished and shown working on **paper prints** of boards before any 
 | **3. Cause map, YOLO, second dataset** | 1-4 Jan | Map of repeating defect positions; YOLOv8n trained on the same DeepPCB split and run on the same phone; HRIPCB | 4 h | Side-by-side table; A2 reported |
 | **Gate** | 4 Jan | Show the mentor the working paper demo | 1 h | **Go to the lab only if stage 2 passes** |
 | **4. Real boards** | 5-12 Jan | Etch 2 layouts with deliberate defects, capture at least 60 good photos and 100 defects | 8 h | A3 measured |
-| **5. Arm campaign** | 13-17 Jan (first `tune-station` run done 24 Dec: 0.57x inspection time under load) | Anvil applied to the station: search core sharing between vision and Llama, all 162 settings once to check the search, winner against default; 45-minute runs, energy, fault injection | 4 h | A5 tables committed |
+| **5. Arm campaign** | 13-17 Jan (`tune-station` run 26 Dec: 0.53x inspection time under load) | Anvil applied to the station: search core sharing between vision and Llama, all 162 settings once to check the search, winner against default; 45-minute runs, energy, fault injection | 4 h | A5 tables committed |
 | **6. Package** | 18-22 Jan | Report, video, judge brief (one page: claim, number, evidence file), clean-install check, freeze | 5 h | A1-A7 met or honestly marked |
 | **Buffer** | 23 Jan-4 Feb | Fix what broke; spoken Hindi and Telugu alerts from fixed sentences | | |
 | **Submit** | by 3 Feb | Two days before the deadline | | |

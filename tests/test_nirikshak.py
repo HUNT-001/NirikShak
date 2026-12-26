@@ -820,3 +820,53 @@ def test_any_core_undoes_an_earlier_pin(tmp_path, monkeypatch):
         assert os.sched_getaffinity(0) == set(every)
     finally:
         os.sched_setaffinity(0, every)
+
+
+def test_two_photos_of_one_bad_board_are_not_a_repeating_defect(tmp_path):
+    """Seen on the phone: the same print photographed twice gave STOP_LINE, "the tooling is suspect"."""
+    from nirikshak.agent.tools import Toolbox
+    from nirikshak.rectify import View
+    from nirikshak.stack import Stack
+    from nirikshak.station import Station
+    db = Store(tmp_path / "i.db")
+    st, tools = Station(tmp_path), Toolbox(db, KnowledgeBase())
+    reg = [{"label": "short", "severity": "critical", "bbox": (10, 10, 5, 5)}]
+
+    def shoot(sheet, decision):
+        v = View(sheet)
+        old = st.same_piece(v)
+        row = db.add(frame="b", decision=decision, score=1, p_defect=1, mode="reference", latency_ms=1,
+                     regions=reg if decision == REJECT else [])
+        st.judged(v, db.same_board(old, row) if old else row)
+        if st.stack:
+            st.stack.record(v.board, decision, True, row)
+
+    def same():
+        return tools.call("get_similar_events", {"label": "short"})["same_location_max"]
+    shoot(3, REJECT)
+    shoot(3, PASS)                                      # the stricter verdict is the one that counts
+    shoot(3, REJECT)
+    assert same() == 1 and db.stats()[REJECT]["count"] == 1 and PASS not in db.stats()
+    assert len(db.recent()) == 3 and db.trend()["parts"] == 1 and len(db.between(0, 1e12)) == 1
+    st.saw(View(None))                                  # taken away: the next one is another board
+    shoot(3, REJECT)
+    assert same() == 2                                  # so a real repeating defect is still seen
+    st.stack = Stack(db, [0, 1])
+    shoot(3, REJECT)
+    st.saw(View(None))
+    shoot(3, REJECT)                                    # a layer not replaced is the same piece, even after moving away
+    assert same() == 3
+    assert st.stack.act("replaced", 1)
+    shoot(3, REJECT)
+    assert same() == 4
+
+
+def test_log_of_an_older_version_still_opens(tmp_path):
+    import sqlite3
+    c = sqlite3.connect(tmp_path / "old.db")
+    c.execute("CREATE TABLE inspections (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, frame TEXT, decision TEXT NOT NULL, "
+              "score REAL, p_defect REAL, mode TEXT, top_label TEXT, top_severity TEXT, regions TEXT, latency_ms REAL, advice TEXT)")
+    c.execute("INSERT INTO inspections(ts, decision, mode) VALUES (1, 'PASS', 'reference')")
+    c.commit()
+    c.close()
+    assert Store(tmp_path / "old.db").stats()[PASS]["count"] == 1

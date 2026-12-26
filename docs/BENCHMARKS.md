@@ -84,9 +84,19 @@ Llama rescued some questions but doubled the wrong readings ("kal" became "this 
 
 `nirikshak tune-station` measures inspection time while Llama writes explanations without a break, one board every 0.5 s. It searches 162 settings (threads, core type, pausing Llama during an inspection) on a small budget. A setting is refused if any decision changes or if advice takes longer than 4 s.
 
-> **To be measured again.** A bug found on 26 Dec: "any core" did not undo an earlier pin. The run just before this comparison had pinned the program to the two fast cores, so **both** settings below ran on those two cores only. The comparison between them is like for like, but the default is not the true, unpinned default. Fixed; new numbers will replace these.
+**OnePlus N6, 26 Dec 2026, current result.** 20 settings, then the winner against the unpinned default, 5 alternating pairs of 24 inspections:
 
-**OnePlus N6, 24 Dec 2026.** 20 settings measured, then the winner against the default, 5 alternating pairs of 24 inspections (9 different boards, repeated). Medians over the 5 runs:
+| Llama generating all the time | Mean inspection | p95 | Mean time per explanation |
+|---|---|---|---|
+| Default (4 vision threads, 2 Llama threads, both running freely) | 462 ms | 582 ms | 2.37 s |
+| Found (vision on the big cores, Llama paused during an inspection) | **244 ms** | **280 ms** | 3.45 s |
+
+Pair by pair **0.53x** the time (range 0.53-0.61), same decisions; explanations take about 1 s longer. Full log: [tune_station_phone_2.txt](tune_station_phone_2.txt).
+
+- Both rows are about twice as slow as on 24 Dec. Since then the inspector also follows bent paper, and numpy ran that step on all eight cores at once, against Llama. On a fully loaded 4-core machine, limiting numpy to one thread took a real photo from 173 to 59 ms. That change is in; the phone still has to be measured with it.
+- The earlier run below had a bug: "any core" did not undo an earlier pin, so **both** of its settings ran on the two fast cores only. It is kept for the record and should not be quoted.
+
+**OnePlus N6, 24 Dec 2026, superseded.** 20 settings measured, then the winner against the default, 5 alternating pairs of 24 inspections (9 different boards, repeated). Medians over the 5 runs:
 
 | Llama generating all the time | Mean inspection | p95 | Mean time per explanation |
 |---|---|---|---|
@@ -95,7 +105,7 @@ Llama rescued some questions but doubled the wrong readings ("kal" became "this 
 
 Pair by pair the new setting takes **0.57x** the time (range 0.49-0.62), so inspection under load is about 1.75x faster. All decisions were unchanged. Full log: [tune_station_phone.txt](tune_station_phone.txt).
 
-- **Pausing Llama is what helps.** The best setting without it reached 170 ms. Whether pinning to the big cores helps on top is open until the new run (see the note above).
+- **Pausing Llama is what helps.** The best setting without it reached 170 ms. Whether pinning to the big cores helps on top is not settled: on 26 Dec 2 threads on any core and on the big cores were again within 1%.
 - **All 162 settings, 26 Dec.** The same bug spoiled the ratios of that run. Its nine pairs with vision and Llama both explicitly on the big cores are unaffected: in seven of them pausing cut inspection time by 23-56%. The other two each contain an outlier and are not counted: 449 ms with the pause, and 2.5 s without it.
 - **The slow cores are no use here.** Vision on the six A55s took 490-560 ms, and Llama on them 7.6 s per explanation.
 - **This is a worst case.** Llama talks without a break in this test. On a real line it is idle most of the time and the gain is smaller.

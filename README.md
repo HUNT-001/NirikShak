@@ -32,7 +32,7 @@
 | **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |
 | **Vision on the phone** | **123 ms** median inspection, 177–184 ms p95; **7.1 boards/s** for the whole loop including reading and logging (200 boards per run, runs 2 and 3 of 3; run 1: 129 / 267 ms, 6.4 boards/s). Same decision counts as the laptop |
 | **Llama 3.2 1B on the phone** | **17.7 tok/s** decode (2 threads), 0.28 s to first token, 3.5 s load, 927 MiB RSS |
-| **Vision while Llama is busy** (phone) | **119 ms** mean, against 226 ms by default: with both on the two fast cores: `tune-station` found that pausing Llama for each inspection is enough. Explanations did not get slower (2.2 s against 2.6 s) |
+| **Vision while Llama is busy** (phone) | **244 ms** mean, against 462 ms by default (0.53x): `tune-station` found that pausing Llama for each inspection is what helps. Explanations take 3.5 s instead of 2.4 s |
 | **QC assistant on the phone** (200 line situations) | **200 of 200 actions correct** (rule table: 16% unsafe). Llama's explanation accepted in 198; **2.3 s** median, 3.3 s p95 |
 
 ## Live on the phone
@@ -99,7 +99,7 @@ Two independent pipelines, as PS 5 asks:
 
 1. **Pick the format that has an Arm kernel, not the popular one.** In llama.cpp, KleidiAI accelerates `Q4_0`/`Q8_0` but not the widely shipped `Q4_K_M`, so the 8-bit model prefilled **2.3× faster** than the 4.5-bit one (67.4 vs 29.3 tok/s). For Nirikshak I applied the same rule and measured both kernel sets on the phone. This time XNNPACK's own dot-product kernels won, because the Dimensity 6360 has no `i8mm`. The lesson is to measure on the device, not to assume.
 2. **Mobile speed numbers drift, so label them.** Anvil measured a **−44% drift** in the *same* configuration within one 25-minute session. Here, headline claims rest on deterministic quantities (F1, mAP, model size, safety), and speed is reported as within-session comparisons. For example, the same Llama run decodes at 17.7 tok/s normally and 13.0 tok/s while the screen is being recorded.
-3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. Here the method is applied to the whole station: `nirikshak tune-station` searches how vision and Llama should share the phone's cores, under hard limits (same decisions, advice in time), and confirms the winner against the default in alternating runs. On the phone it cut inspection time under load to 0.57x of the default, both on the two fast cores; a run with the default unpinned is due ([details](docs/BENCHMARKS.md)). `nirikshak tune-llm`, a simpler search over ExecuTorch export options, has only been run on a mock so far.
+3. **Search the export config per device.** Anvil's budgeted search found a mixed-precision config that beat greedy and random search in 12/12 trials. Here the method is applied to the whole station: `nirikshak tune-station` searches how vision and Llama should share the phone's cores, under hard limits (same decisions, advice in time), and confirms the winner against the default in alternating runs. On the phone it cut inspection time under load to 0.53x of the default ([details](docs/BENCHMARKS.md)). `nirikshak tune-llm`, a simpler search over ExecuTorch export options, has only been run on a mock so far.
 
 ## Reproducibility: how every result here was produced
 

@@ -92,12 +92,12 @@ async function tick(){try{
  document.getElementById('bar').innerHTML=[[P,CL.PASS],[R,CL.REJECT],[E,CL.ESCALATE]].map(x=>`<i style="width:${100*x[0]/T}%;background:${x[1]}"></i>`).join('');
  if(r.length){document.getElementById('f').src='/frame.jpg?'+Date.now();const l=r[0],b=document.getElementById('bd');b.style.display='block';b.className='badge b-'+l.decision;b.textContent=l.decision+' · p='+l.p_defect;
   document.getElementById('fn').textContent=l.frame+' · '+l.latency_ms+' ms';
-  const ls=r.slice(0,40).map(e=>e.latency_ms).reverse(),mx=Math.max(...ls,1),mn=Math.min(...ls);
-  document.getElementById('lat').textContent='latency p50 '+ls.slice().sort((a,b)=>a-b)[Math.floor(ls.length/2)].toFixed(0)+' ms';
+  const ls=r.filter(e=>e.mode!=='invalid').slice(0,40).map(e=>e.latency_ms).reverse(),mx=Math.max(...ls,1),mn=Math.min(...ls);
+  if(ls.length)document.getElementById('lat').textContent='latency p50 '+ls.slice().sort((a,b)=>a-b)[Math.floor(ls.length/2)].toFixed(0)+' ms';
   document.getElementById('sp').innerHTML='<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="'+ls.map((v,i)=>(i*300/Math.max(1,ls.length-1)).toFixed(1)+','+(52-44*(v-mn)/Math.max(1,mx-mn)).toFixed(1)).join(' ')+'"/>';}
  const d=r.filter(e=>e.decision!=='PASS').slice(0,10);
  document.getElementById('ev').innerHTML=d.length?d.map(e=>{const a=e.advice,col=CL[e.decision];
-  return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label||(e.mode==='invalid'?'image not usable':'defect'))}</b>${e.top_severity?`<span class="chip">${esc(e.top_severity)}</span>`:''}<span class="fr">${esc(e.frame)} · ${e.latency_ms} ms</span></div>`+
+  return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label||(e.mode==='invalid'?'image not usable':'defect'))}</b>${e.top_severity?`<span class="chip">${esc(e.top_severity)}</span>`:''}<span class="fr">${esc(e.frame)} · ${e.dup_of?'same board, counted once':e.latency_ms+' ms'}</span></div>`+
   (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.explanation||a.note||a.root_cause)}</p>${a.explanation||a.note?`<small>Likely cause: ${esc(a.root_cause)}</small>`:''}<small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
 }catch(e){document.getElementById('st').textContent='offline'}}
 const aa=document.getElementById('aa'),aq=document.getElementById('aq');let an=0;
@@ -176,7 +176,10 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):   # the page was closed or reloaded meanwhile
+                pass
 
         def do_GET(self) -> None:  # noqa: N802
             path = self.path.split("?")[0]

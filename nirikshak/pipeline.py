@@ -108,6 +108,8 @@ class Inspector:
             cv2.setNumThreads(1)                   # drops the old thread pool
             cv2.setNumThreads(cfg.runtime.vision_threads)
         self.llm = None                            # what to pause
+        self.last_row = 0
+        self.same_as = 0                           # log row of an earlier photo of the board now under the camera
         self.calib = Calibration.load(cfg.calibration)
         self.clf = DefectClassifier(cfg.classifier_onnx or None, cfg.classifier_labels or None)
         self.store = store or Store(cfg.db)
@@ -190,6 +192,9 @@ class Inspector:
         res = Result(frame, decision, score, p, mode, regions, timings, reason=why)
         res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),
                                     mode=mode, regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
+        self.last_row = res.row_id
+        if self.same_as:      # before any advice: two photos of one bad board are not a repeating defect
+            self.same_as = self.store.same_board(self.same_as, res.row_id)
         if why:  # nothing was inspected: a fixed instruction, no language model
             self.store.set_advice(res.row_id, {"action": "RECHECK", "urgency": "medium", "source": "policy",
                                                "root_cause": f"Not inspected: {why}.",

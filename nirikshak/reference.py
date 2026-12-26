@@ -111,17 +111,20 @@ def flatten_warp(test: np.ndarray, ref: np.ndarray, max_shift: float = 16.0) -> 
         return cv2.remap(f.reshape(n, n).astype(np.float32), (x * ((n - 1) / ww)).astype(np.float32),
                          (y * ((n - 1) / hh)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
+    blurred = 0.0
     for deg, blur, iters in ((3, 3.0, 5), (3, 1.5, 4), (5, 1.5, 5)):
-        t, r = (cv2.GaussianBlur(i, (0, 0), blur).astype(np.float32) for i in half)
-        gx, gy = (cv2.Sobel(t, cv2.CV_32F, *o, ksize=3) / 8 for o in ((1, 0), (0, 1)))
-        ys, xs = np.nonzero(np.hypot(gx, gy) > 6)
-        if len(xs) < 500:
-            return ref
-        keep = np.random.default_rng(0).permutation(len(xs))[:12000]
-        ys, xs = ys[keep], xs[keep]
+        if blur != blurred:
+            blurred = blur
+            t, r = (cv2.GaussianBlur(i, (0, 0), blur).astype(np.float32) for i in half)
+            gx, gy = (cv2.Sobel(t, cv2.CV_32F, *o, ksize=3, scale=0.125) for o in ((1, 0), (0, 1)))
+            edge = np.flatnonzero(cv2.magnitude(gx, gy) > 6)
+            if len(edge) < 500:
+                return ref
+            # Evenly spread over the board, always the same ones. Fewer (3000-6000) turned a good photo into a reject.
+            ys, xs = np.unravel_index(edge[np.linspace(0, len(edge) - 1, min(len(edge), 12000)).astype(int)], t.shape)
+            x0, y0 = (a.reshape(1, -1).astype(np.float32) for a in (xs, ys))
         B = basis(xs / (w / 4) - 1, ys / (h / 4) - 1, deg)
         A = np.concatenate([gx[ys, xs, None] * B, gy[ys, xs, None] * B], 1)
-        x0, y0 = (a.reshape(1, -1).astype(np.float32) for a in (xs, ys))
         sx, sy = (at(grid[:, k], x0, y0, h / 2, w / 2) for k in (0, 1))
         p = np.zeros((2, B.shape[1]), np.float32)
         for _ in range(iters):

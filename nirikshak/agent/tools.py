@@ -61,7 +61,7 @@ class Toolbox:
         ]}
 
     def _similar(self, label: str, n: int = 20) -> dict:
-        rows = [r for r in self.store.recent(int(n)) if r["decision"] != "PASS"]
+        rows = [r for r in self.store.recent(int(n), boards=True) if r["decision"] != "PASS"]
         same = [r for r in rows if r["top_label"] == label]
         return {"label": label, "scanned_parts": int(n), "same_type": len(same),
                 "same_location_max": repeat_location(same),

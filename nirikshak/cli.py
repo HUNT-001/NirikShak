@@ -86,9 +86,12 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live, station=None):
         n += 1
         if station:
             station.board = v.board
+            insp.same_as = station.same_piece(v)
         gold = golden_path(a.sheets, v.board) if v.img is not None else None
         insp.template = cv2.imread(str(gold), cv2.IMREAD_GRAYSCALE) if gold and gold.exists() else None
         yield f"{v.name} {name or f'#{n}'}", v.img, v.problem, {"rectify": ms[0]}
+        if station:
+            station.judged(v, insp.same_as or insp.last_row)
         if not folder and a.max is not None and n >= a.max:
             return
 
@@ -170,7 +173,8 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         if not a.quiet:
             top = res.regions[0] if res.regions else None
             print(f"{name:40s} {res.decision:8s} score={res.score:6.1f} p={res.p_defect:.2f} "
-                  f"{(top.label + '/' + top.severity) if top else res.reason:24s} {res.timings_ms['total']:.0f}ms")
+                  f"{(top.label + '/' + top.severity) if top else res.reason:24s} {res.timings_ms['total']:.0f}ms"
+                  + (f" ({', '.join(f'{k} {v:.0f}' for k, v in res.timings_ms.items() if k != 'total')})" if station else ""))
         for k, v in res.timings_ms.items():
             stages.setdefault(k, []).append(v)
         now = time.perf_counter()

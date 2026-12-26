@@ -23,6 +23,8 @@ class Station:
         self.mode = "inspect"                 # or "teach"
         self.board: int | None = None         # board number of the last judged photo
         self.stack = None                     # stack.Stack when a multilayer board is checked layer by layer
+        self._rows: dict[int, int] = {}       # board number -> log row of the piece last seen with that number
+        self._sheet: int | None = None        # sheet judged last, None once it has left the camera view
         self._c = threading.Condition()
         self._photo: bytes | None = None
         self._status: dict = {"state": "off", "text": "Camera is off"}
@@ -58,12 +60,27 @@ class Station:
 
     def saw(self, v: View) -> None:
         """Guidance while nothing is being judged. The last verdict stays up until the board is taken away."""
+        if v.sheet is None:
+            self._sheet = None
         with self._c:
             shown = self._status["state"] in ("PASS", "REJECT", "ESCALATE", "taught", "refused")
             if v.sheet is None:
                 self._status = {"state": "wait", "text": "Place a good board" if self.mode == "teach" else "Place a board"}
             elif not shown:
                 self._status = {"state": "hold", "text": v.problem or "Hold still"}
+
+    def same_piece(self, v: View) -> int:
+        """Log row of an earlier photo of this same physical board, 0 if it is a new one. It is the same one if it never
+        left the camera view, or if it is a layer already judged and not replaced since."""
+        if v.sheet is None:
+            return 0
+        layer = self.stack.states()[self.stack.layers.index(v.board)] if self.stack and v.board in self.stack.layers else ""
+        same = layer != "open" if layer else v.sheet == self._sheet
+        return self._rows.get(v.board, 0) if same else 0
+
+    def judged(self, v: View, row: int) -> None:
+        self._sheet = v.sheet
+        self._rows[v.board] = row
 
     def teach(self, v: View) -> bool:
         ok, text = teach(v, self.sheets)
