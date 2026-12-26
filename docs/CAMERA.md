@@ -25,6 +25,18 @@ The dashboard opens in the browser with the phone's own camera. Tap **Start came
 
 One-tap start: install the Termux:Widget app, run `bash scripts/install_shortcut.sh` once, and add its widget to the home screen.
 
+### Multilayer boards, layer by layer
+
+A camera cannot see inside a pressed board. But every inner layer is a flat copper pattern before pressing, and one bad layer scraps the whole board. So the station can check the layers one by one:
+
+```
+nirikshak --config configs/phone.toml station --layers 0,1,2,3
+```
+
+The numbers are the board numbers of layer 1, 2, 3 and 4, each taught with its own good sheet. The page shows "NOT YET", "DO NOT PRESS: replace layer 2" or "READY TO PRESS: all 4 layers passed". A rejected layer stays rejected, also after a restart, until the operator taps **Replaced**; photographing it again does not clear it. An unclear layer needs a person's yes. Every step is logged with its time (`stack_events`).
+
+This checks each layer's copper. It does not check drilling, how the layers line up with each other, or a board that is already pressed. The printed sheets are six different boards standing in for layers; they are not the layers of one real design.
+
 An external camera still works:
 
 ```

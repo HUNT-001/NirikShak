@@ -107,7 +107,7 @@ These are our own engineering targets, not Arm's. Every result is reported with 
 - LoRA fine-tune.
 
 **Explicitly not doing:**
-- Assembled boards, fabric, metal, or more chat features.
+- Assembled boards, fabric, metal, or more chat features. Multilayer boards are covered only layer by layer, before pressing.
 - Showing template-free mode in the demo.
 - A Pi/Hailo port.
 - Replacing the forest with a CNN without measured gain.

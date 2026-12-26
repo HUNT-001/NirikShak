@@ -5,7 +5,7 @@ GET /api/recent    last inspections with advice
 GET /api/stats     counts and latency per decision, line trend
 GET /frame.jpg     latest annotated frame
 GET /api/station   camera station status, if the page is the camera (station.py)
-POST /api/photo, /api/mode   accepted only from the phone itself
+POST /api/photo, /api/mode, /api/stack   accepted only from the phone itself
 """
 from __future__ import annotations
 
@@ -59,6 +59,8 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 .say small{font-size:14px;font-weight:500;color:#c8d1e4}.cb{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .cb button{flex:1;min-width:0;min-height:46px;border-radius:9px;border:1px solid var(--line);background:#26324d;color:var(--tx);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .cb button[aria-pressed=true],#cs{background:#0369a1;border-color:#0369a1}.cb :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.stk{margin-bottom:16px}.lay{display:grid;gap:8px;margin-top:10px}.lay div{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;background:#0e1524;border:1px solid var(--line);border-left:5px solid var(--c)}
+.lay span{flex:1;color:#c8d1e4}.lay button{min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#26324d;color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.kp{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <header><div class="logo">N</div><h1>Nirikshak<span>On-device industrial quality control · Arm SoC · Llama 3.2 1B</span></h1><div class="sp"></div>
@@ -66,6 +68,8 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 <main><section><div class="card cam" id="cam" hidden><div class="hd"><span>Camera</span><span id="ct"></span></div>
 <video id="v" playsinline muted hidden></video><div class="say" id="cy" aria-live="polite"><span id="c1"></span><small id="c2"></small></div>
 <div class="cb"><button id="cs">Start camera</button></div><div class="cb"><button id="mi" aria-pressed="true">Inspect</button><button id="mt" aria-pressed="false">Teach good boards</button></div></div>
+<div class="card stk" id="stk" hidden><div class="hd"><span>Layers before pressing</span><span id="sp1"></span></div>
+<div class="say" id="sv" aria-live="polite"></div><div class="lay" id="ly"></div><div class="cb"><button id="sn">Next board</button></div></div>
 <div class="card"><div class="hd"><span>Live inspection</span><span id="fn"></span></div>
 <div class="vw"><img id="f" alt="frame"><div class="badge" id="bd" style="display:none"></div></div>
 <div class="kp" id="k"></div></div></section>
@@ -106,9 +110,17 @@ for(const q of ['Give me a summary of today','What is the most common defect?','
  const b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);document.getElementById('qs').append(b)}
 const $=i=>document.getElementById(i),SC={...CL,taught:'var(--pass)',refused:'var(--esc)',hold:'var(--acc)'},SN={taught:'LEARNED',refused:'NOT SAVED'};
 let stream=null;const H={'X-Nirikshak':'1'},local=window.isSecureContext&&!!navigator.mediaDevices;
-function show(s){$('cam').hidden=false;$('cy').style.setProperty('--c',SC[s.state]||'#8b97b0');const big=SN[s.state]||(CL[s.state]?s.state:'');
+function show(s){stack(s.stack);$('cam').hidden=false;$('cy').style.setProperty('--c',SC[s.state]||'#8b97b0');const big=SN[s.state]||(CL[s.state]?s.state:'');
  $('c1').textContent=big||s.text;$('c2').textContent=big?s.text:'';$('ct').textContent=s.taught.length+(s.taught.length===1?' board':' boards')+' learned';
  $('mi').setAttribute('aria-pressed',s.mode==='inspect');$('mt').setAttribute('aria-pressed',s.mode==='teach');$('mi').hidden=$('mt').hidden=$('cs').hidden=!local}
+const LS={open:['#8b97b0','to check'],ok:['var(--pass)','passed'],'ok by person':['var(--pass)','passed by a person'],bad:['var(--rej)','rejected'],ask:['var(--esc)','a person must check']};let lk='';
+const act=(d,l)=>fetch('/api/stack?do='+d+(l===undefined?'':'&layer='+l),{method:'POST',headers:H}).then(r=>r.json()).then(show).catch(()=>{});
+function stack(k){$('stk').hidden=!k;if(!k)return;const key=JSON.stringify(k);if(key===lk)return;lk=key;
+ $('sp1').textContent='Board '+k.panel;$('sv').textContent=k.text;$('sv').style.setProperty('--c',{ready:'var(--pass)',stop:'var(--rej)',wait:'var(--esc)'}[k.verdict]);$('sn').hidden=!local;
+ $('ly').replaceChildren(...k.layers.map((s,i)=>{const d=document.createElement('div'),b=document.createElement('b'),t=document.createElement('span');d.style.setProperty('--c',LS[s][0]);b.textContent='Layer '+(i+1);t.textContent=LS[s][1];d.append(b,t);
+  const add=(x,f)=>{const n=document.createElement('button');n.textContent=x;n.onclick=f;d.append(n)};
+  if(local&&s==='ask')add('Checked, it is good',()=>act('checked',i));if(local&&(s==='bad'||s==='ask'))add('Replaced',()=>act('replaced',i));return d}))}
+$('sn').onclick=()=>act('new');
 async function stat(){try{const r=await fetch('/api/station');if(r.ok&&!stream)show(await r.json());return r.ok}catch(e){return true}}
 const mode=m=>fetch('/api/mode?m='+m,{method:'POST',headers:H}).then(r=>r.json()).then(show).catch(()=>{});
 $('mi').onclick=()=>mode('inspect');$('mt').onclick=()=>mode('teach');
@@ -200,8 +212,15 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
                 return self._send(b"only from this device", "text/plain", 403)
             if url.path == "/api/photo" and 0 < size <= MAX_PHOTO:
                 station.put(self.rfile.read(size))
-            elif url.path != "/api/mode" or not station.set_mode(urllib.parse.parse_qs(url.query).get("m", [""])[0]):
-                return self._send(b"bad request", "text/plain", 400)
+            else:
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+                if url.path == "/api/stack" and station.stack:
+                    layer = q.get("layer", "")
+                    ok = station.stack.act(q.get("do", ""), int(layer) if layer.isdigit() else None)
+                else:
+                    ok = url.path == "/api/mode" and station.set_mode(q.get("m", ""))
+                if not ok:
+                    return self._send(b"bad request", "text/plain", 400)
             self._send(json.dumps(station.status()).encode(), "application/json")
 
     httpd = ThreadingHTTPServer((host, port), H)

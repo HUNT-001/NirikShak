@@ -83,6 +83,8 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live, station=None):
                 live.set(cv2.imencode(".jpg", outline(photo, v))[1].tobytes())
             continue
         n += 1
+        if station:
+            station.board = v.board
         gold = golden_path(a.sheets, v.board) if v.img is not None else None
         insp.template = cv2.imread(str(gold), cv2.IMREAD_GRAYSCALE) if gold and gold.exists() else None
         yield f"{v.name} {name or f'#{n}'}", v.img, v.problem, {"rectify": ms[0]}
@@ -122,6 +124,9 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
             raise SystemExit("--source phone needs --serve PORT and --sheets DIR (or use: nirikshak station)")
         from .station import Station
         station = Station(a.sheets)
+        if getattr(a, "layers", None):
+            from .stack import Stack
+            station.stack = Stack(insp.store, a.layers, cfg.product.name)
         if insp.advisor:
             insp.advisor.warm()
     if a.serve:
@@ -150,8 +155,9 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         res = insp.inspect(img, name, problem, pre)
         if station:
             top = res.regions[0] if res.regions else None
-            station.say(res.decision, {"PASS": "Good board"}.get(res.decision) or res.reason or
-                        (f"{top.label}, {top.severity}" if top else "Ask a person"))
+            where = station.stack.record(station.board, res.decision, res.mode != "invalid", res.row_id) if station.stack else ""
+            station.say(res.decision, (f"{where}. " if where else "") + ({"PASS": "Good board"}.get(res.decision) or res.reason or
+                        (f"{top.label}, {top.severity}" if top else "Ask a person")))
         counts[res.decision] = counts.get(res.decision, 0) + 1
         lat.append(res.timings_ms["total"])
         if live or save:
@@ -240,7 +246,7 @@ def cmd_station(a: argparse.Namespace, cfg: Config) -> dict | None:
         return None
     threading.Thread(target=open_page, daemon=True).start()
     return cmd_run(argparse.Namespace(source="phone", pairs=False, sheets=a.sheets, serve=a.port, hold=False, save_dir=None, max=a.max,
-                                      fps=None, csv=None, no_advise=a.no_advise, quiet=False), cfg)
+                                      fps=None, csv=None, no_advise=a.no_advise, quiet=False, layers=a.layers), cfg)
 
 
 def cmd_demo(a: argparse.Namespace, cfg: Config) -> None:
@@ -386,6 +392,8 @@ def main(argv: list[str] | None = None) -> None:
     st = sub.add_parser("station")
     st.add_argument("--sheets", default="products/sheets")
     st.add_argument("--port", type=int, default=8000)
+    st.add_argument("--layers", type=lambda s: [int(x) for x in s.split(",")],
+                    help="multilayer board, checked layer by layer before pressing: board numbers in order, e.g. 0,1,2,3")
     st.add_argument("--max", type=int, help="stop after this many judgements")
     st.add_argument("--no-advise", action="store_true")
     st.add_argument("--no-open", action="store_true", help="do not open the browser")

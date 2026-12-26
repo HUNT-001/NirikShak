@@ -21,6 +21,8 @@ class Station:
     def __init__(self, sheets: str | Path) -> None:
         self.sheets = Path(sheets)
         self.mode = "inspect"                 # or "teach"
+        self.board: int | None = None         # board number of the last judged photo
+        self.stack = None                     # stack.Stack when a multilayer board is checked layer by layer
         self._c = threading.Condition()
         self._photo: bytes | None = None
         self._status: dict = {"state": "off", "text": "Camera is off"}
@@ -71,6 +73,8 @@ class Station:
     def status(self) -> dict:
         with self._c:
             s = dict(self._status, mode=self.mode)
+        if self.stack:
+            s["stack"] = self.stack.status()
         s["taught"] = sorted(int(p.stem[5:]) for p in self.sheets.glob("board*.png") if p.stem[5:].isdigit())
         return s
 

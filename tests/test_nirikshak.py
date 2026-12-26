@@ -731,3 +731,40 @@ def test_big_unknown_difference_goes_to_a_person():
     r = insp.inspect(test)
     assert r.decision == ESCALATE and r.regions[0].label == "unclassified"
     assert insp.inspect(insp.template.copy()).decision == PASS
+
+
+def test_a_bad_layer_can_never_end_up_ready_to_press(tmp_path):
+    from nirikshak.stack import Stack
+    db = str(tmp_path / "i.db")
+    k = Stack(Store(db), [4, 0, 2], "demo")
+    assert k.status()["verdict"] == "wait" and "layers 1, 2 and 3 still" in k.status()["text"]
+    for b in (4, 0):
+        k.record(b, PASS, True)
+    assert "layer 3 still" in k.status()["text"]
+    assert k.record(2, REJECT, True) == "Layer 3"
+    assert "replace" in k.record(2, PASS, True)                 # photographing it again does not clear it
+    k.record(2, ESCALATE, True)
+    assert not k.act("checked", 2) and k.status()["text"] == "DO NOT PRESS: replace layer 3"
+    k = Stack(Store(db), [4, 0, 2], "demo")                       # a restart does not clear it either
+    assert k.status()["verdict"] == "stop"
+    assert k.act("replaced", 2) and k.status()["layers"] == ["ok", "ok", "open"]
+    k.record(2, ESCALATE, True)
+    k.record(2, PASS, True)
+    assert k.status()["layers"][2] == "ask" and "a person" in k.status()["text"]
+    assert k.act("checked", 2) and k.status()["verdict"] == "ready"
+    k.record(4, REJECT, True)
+    assert k.status()["verdict"] == "stop"                        # a later reject always counts
+
+
+def test_stack_ignores_other_boards_and_bad_photos(tmp_path):
+    from nirikshak.stack import Stack
+    k = Stack(Store(":memory:"), [0, 1])
+    assert "not a layer" in k.record(5, PASS, True)
+    assert k.record(0, ESCALATE, False) == "" and k.record(None, ESCALATE, False) == ""
+    assert k.status()["layers"] == ["open", "open"]
+    assert not k.act("replaced", 0) and not k.act("checked", 7) and not k.act("delete", 0)
+    k.record(0, PASS, True)
+    assert k.act("new") and k.status()["layers"] == ["open", "open"] and k.status()["panel"] == 2
+    for bad in ([0], [1, 1]):
+        with pytest.raises(ValueError):
+            Stack(Store(":memory:"), bad)
