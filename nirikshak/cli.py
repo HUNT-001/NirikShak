@@ -3,6 +3,7 @@
   nirikshak run --source SRC [--serve 8000] [--save-dir out/] [--max N]
   nirikshak station                               the whole station on one phone: opens the dashboard with its camera
   nirikshak tune-station --source DIR             find how vision and Llama should share this phone's cores
+  nirikshak soak --source DIR                     45-minute run: speed, heat and battery, minute by minute
   nirikshak golden --source SRC --sheets DIR      learn the good boards from camera photos of the A sheets
   nirikshak run --source SRC --sheets DIR         inspect printed sheets with corner markers under a camera
   nirikshak calibrate --good DIR --defect DIR [--out calibration.json]
@@ -286,18 +287,64 @@ def cmd_tune(a: argparse.Namespace, cfg: Config) -> None:
     print(json.dumps({k: r[k] for k in ("best", "best_metrics", "feasible", "evaluations", "grid_size")}, indent=2))
 
 
+def _load_pairs(folder: str) -> list[tuple]:
+    pairs = []
+    for t in sorted(Path(folder).rglob("*_test.*")):
+        img, gold = cv2.imread(str(t)), cv2.imread(str(t.with_name(t.name.replace("_test", "_temp"))), cv2.IMREAD_GRAYSCALE)
+        if img is not None and gold is not None:
+            pairs.append((img, gold))
+    if not pairs:
+        raise SystemExit(f"no *_test / *_temp image pairs in {folder}")
+    return pairs
+
+
+def cmd_soak(a: argparse.Namespace, cfg: Config) -> None:
+    """Long run: does the station keep its speed when the phone gets warm? One line and one CSV row a minute."""
+    from .station_tune import Setting, StationProbe, battery
+    if cfg.runner.mode != "server":
+        raise SystemExit('soak needs the resident Llama: set [runner] mode = "server"')
+    s = Setting() if a.default_setting else Setting(cfg.runtime.vision_threads or Setting.vision_threads, cfg.runtime.vision_cores,
+                                                    cfg.runner.threads, cfg.runner.cores, cfg.runtime.pause_llm)
+    pairs, rows, t0 = _load_pairs(a.source), [], time.time()
+    probe = StationProbe(cfg, pairs, max(len(pairs), round(60 / a.period)), a.period)
+    print(f"{a.minutes:g} min, a board every {a.period:g} s, Llama writing all the time. {s}")
+    bat = battery()
+    if not bat:
+        print("no battery data: install the Termux:API app and run `pkg install termux-api` to log heat and current")
+    g = probe.windows(s)
+    try:
+        for m in g:
+            bat, mins = battery(), (time.time() - t0) / 60
+            rows.append({"min": round(mins, 1), "vision_ms": round(m.vision_ms, 1), "vision_p95": round(m.vision_p95, 1),
+                         "advice_s": round(m.advice_s, 2), "same_decisions": m.same, "boards": m.boards,
+                         **{k: bat.get(k) for k in ("temp_c", "level", "plugged", "current_ma")}})
+            print(f"{mins:5.1f} min  {m.vision_ms:6.1f} ms  p95 {m.vision_p95:6.1f}  advice {m.advice_s:4.1f} s  "
+                  f"{'same decisions' if m.same else 'DECISIONS CHANGED'}  {bat.get('temp_c', '?')} C  "
+                  f"{bat.get('level', '?')}%", flush=True)
+            if mins >= a.minutes:
+                break
+    except KeyboardInterrupt:
+        print("stopping")
+    finally:
+        g.close()
+    if not rows:
+        return
+    with open(a.csv, "w", encoding="utf-8") as f:
+        f.write(",".join(rows[0]) + "\n" + "".join(",".join(str(v) for v in r.values()) + "\n" for r in rows))
+    k = max(1, len(rows) // 9)          # first and last ninth: 5 of 45 min
+    first, last = (sum(r["vision_ms"] for r in x) / k for x in (rows[:k], rows[-k:]))
+    print(json.dumps({"minutes": rows[-1]["min"], "boards": sum(r["boards"] for r in rows), "vision_ms_first": round(first, 1),
+                      "vision_ms_last": round(last, 1), "drift": round(last / first - 1, 3),
+                      "worst_p95": max(r["vision_p95"] for r in rows),
+                      "same_decisions": all(r["same_decisions"] for r in rows), "csv": a.csv}))
+
+
 def cmd_tune_station(a: argparse.Namespace, cfg: Config) -> None:
     from .cores import clusters
     from .station_tune import Setting, StationProbe, all_settings, confirm, describe, search, to_toml
     if cfg.runner.mode != "server":
         raise SystemExit('tune-station needs the resident Llama: set [runner] mode = "server"')
-    pairs = []
-    for t in sorted(Path(a.source).rglob("*_test.*")):
-        img, gold = cv2.imread(str(t)), cv2.imread(str(t.with_name(t.name.replace("_test", "_temp"))), cv2.IMREAD_GRAYSCALE)
-        if img is not None and gold is not None:
-            pairs.append((img, gold))
-    if not pairs:
-        raise SystemExit(f"no *_test / *_temp image pairs in {a.source}")
+    pairs = _load_pairs(a.source)
     cores, n = clusters(), len(all_settings()) if a.all else a.budget
     print(f"cores: big {cores['big']}, little {cores['little']}; {n} of {len(all_settings())} settings, "
           f"roughly {(n + n // 6 + 6 + 2 * a.pairs) * (a.boards * 0.5 + 10) / 60:.0f} min. Keep the screen on and other apps closed.")
@@ -433,6 +480,13 @@ def main(argv: list[str] | None = None) -> None:
     ts.add_argument("--pairs", type=int, default=5, help="final default/winner comparisons")
     ts.add_argument("--report", default="tune_station.json")
 
+    so = sub.add_parser("soak")
+    so.add_argument("--source", required=True, help="folder with *_test / *_temp image pairs")
+    so.add_argument("--minutes", type=float, default=45)
+    so.add_argument("--period", type=float, default=2.0, help="seconds between boards")
+    so.add_argument("--default-setting", action="store_true", help="use the untuned setting, for comparison")
+    so.add_argument("--csv", default="soak.csv")
+
     v = sub.add_parser("advise")
     v.add_argument("--event", required=True)
     v.add_argument("--use-db", action="store_true", help="use the line's inspection log for history")
@@ -464,7 +518,7 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     cfg = Config.load(a.config)
     {"run": cmd_run, "station": cmd_station, "golden": cmd_golden,
-     "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "tune-station": cmd_tune_station,
+     "calibrate": cmd_calibrate, "demo": cmd_demo, "tune-llm": cmd_tune, "tune-station": cmd_tune_station, "soak": cmd_soak,
      "advise": cmd_advise, "ask": cmd_ask,
      "eval-advisor": cmd_eval_advisor, "bench": cmd_bench, "validate": cmd_validate}[a.cmd](a, cfg)
 

@@ -109,8 +109,7 @@ class LlamaServer:
         line = self._read(None, deadline)
         if line != b"READY":
             raise subprocess.SubprocessError(f"llm_server: {line.decode(errors='replace')[:200]}")
-        if c.cores != "any":
-            pin(c.cores, self.p.pid)
+        pin(c.cores, self.p.pid)      # also for "any": the process starts on whatever cores this one is pinned to
 
     def pause(self, on: bool) -> None:
         """Freeze or continue the process, so a board being inspected gets the cores to itself."""

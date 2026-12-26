@@ -1,4 +1,5 @@
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -25,7 +26,7 @@ from nirikshak.agent.assistant import (
 from nirikshak.agent.context import ContextBuilder, Section
 from nirikshak.agent.evaluate import build_store, evaluate, load_cases
 from nirikshak.agent.knowledge import KnowledgeBase, TokenCounter
-from nirikshak.agent.runner import LlamaRunner, RunnerConfig, generated_text, parse_observer, render_chat, split_prefix
+from nirikshak.agent.runner import LlamaRunner, LlamaServer, RunnerConfig, generated_text, parse_observer, render_chat, split_prefix
 from nirikshak.agent.tools import parse_tool_calls
 from nirikshak.bench import auroc, detection_scores
 from nirikshak.gate import ESCALATE, PASS, REJECT, fit
@@ -768,3 +769,54 @@ def test_stack_ignores_other_boards_and_bad_photos(tmp_path):
     for bad in ([0], [1, 1]):
         with pytest.raises(ValueError):
             Stack(Store(":memory:"), bad)
+
+
+def test_station_search_repeats_what_it_measured_on_a_slowed_down_phone():
+    """Heat must not end in 'no setting met the limits' after an hour of measuring."""
+    from nirikshak.station_tune import Setting, search
+    phone, n = _fake_phone(noise=0.01, warm=0)
+    rests, truth = [], _fake_phone()[0]
+
+    def measure(s):
+        m = phone(s)
+        if 10 <= n[0] and len(rests) < 3:         # hot until it has rested three times
+            m.vision_ms, m.advice_s = m.vision_ms * 2.5, m.advice_s * 3
+        return m
+    r = search(measure, budget=24, rest=rests.append)
+    assert r["spoiled"] == 1 and len(rests) == 3 and r["evaluations"] == 24
+    assert all(x["ratio"] < 4 and x["vision_ms"] < 750 for x in r["rows"])
+    assert truth(Setting(**r["best"]), True).vision_ms < 130
+
+    def broken(s):                                # never recovers: keep what was good
+        m = phone(s)
+        m.vision_ms *= 3 if n[0] > 60 else 1
+        return m
+    n[0] = 40
+    r = search(broken, budget=60, rest=rests.append)
+    assert r["best"] and 6 <= r["evaluations"] < 60
+
+
+@pytest.mark.skipif(not hasattr(os, "sched_setaffinity") or len(os.sched_getaffinity(0)) < 2, reason="needs two cores")
+def test_any_core_undoes_an_earlier_pin(tmp_path, monkeypatch):
+    """Seen on the phone: after a try on the little cores, "any" stayed there, for vision and for Llama."""
+    from nirikshak import cores
+    every = sorted(os.sched_getaffinity(0))
+    monkeypatch.setattr(cores, "clusters", lambda: {"any": every, "big": every[-1:], "little": every[:1]})
+    fake = tmp_path / "llm_server"
+    fake.write_text("#!/bin/sh\necho READY\nexec sleep 30\n")
+    fake.chmod(0o755)
+    cfg = Config(db=str(tmp_path / "i.db"))
+    try:
+        cfg.runtime.vision_cores = "little"
+        Inspector(cfg, advise=False)
+        assert os.sched_getaffinity(0) == set(every[:1])
+        r = LlamaServer(RunnerConfig(mode="server", binary=str(fake), cores="any"))
+        r._start(time.monotonic() + 10)
+        assert os.sched_getaffinity(r.p.pid) == set(every)
+        r.p.kill()
+        r.p.wait()
+        cfg.runtime.vision_cores = "any"
+        Inspector(cfg, advise=False)
+        assert os.sched_getaffinity(0) == set(every)
+    finally:
+        os.sched_setaffinity(0, every)

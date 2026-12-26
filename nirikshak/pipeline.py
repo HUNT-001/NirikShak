@@ -103,8 +103,7 @@ class Result:
 class Inspector:
     def __init__(self, cfg: Config, store: Store | None = None, advise: bool = True):
         self.cfg = cfg
-        if cfg.runtime.vision_cores != "any":
-            pin(cfg.runtime.vision_cores)          # before OpenCV starts its threads, which inherit it
+        pin(cfg.runtime.vision_cores)              # before OpenCV starts its threads, which inherit it; "any" undoes an earlier pin
         if cfg.runtime.vision_threads:
             cv2.setNumThreads(1)                   # drops the old thread pool
             cv2.setNumThreads(cfg.runtime.vision_threads)

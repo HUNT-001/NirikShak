@@ -9,18 +9,20 @@ setting that breaks a hard limit.
   goal       lowest mean inspection time while Llama is busy
   limits     every board gets the same decision as before, and advice takes no longer than --advice-limit seconds
   drift      phones slow down as they warm up, so the default setting is measured again every few tries and results are
-             compared as ratios to it. A default that suddenly looks different is measured three times, because one
-             disturbed default makes everything after it look good (seen on the first phone run)
+             compared as ratios to it. A default that suddenly looks different is measured three times. If it is really
+             much slower (a hot phone), the tries since the last good default are dropped and repeated after a rest
   finals     the three best are measured twice more in turn; of those within 3% the one closest to the default wins,
              and it is then confirmed by alternating it with the default
 """
 from __future__ import annotations
 
 import itertools
+import json
 import statistics as st
+import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -72,20 +74,20 @@ def _predict(X: np.ndarray, y: np.ndarray, Q: np.ndarray, ridge: float = 0.3) ->
 
 
 def search(measure: Callable[[Setting], Sample], budget: int = 20, advice_limit: float = 4.0, start: Setting = Setting(),
-           space: dict = SPACE, recheck: int = 6, log: Callable[[str], None] = lambda s: None) -> dict:
-    """Budgeted search. With budget >= the number of settings every setting is measured."""
+           space: dict = SPACE, recheck: int = 6, log: Callable[[str], None] = lambda s: None,
+           rest: Callable[[float], None] = time.sleep) -> dict:
+    """Budgeted search. With budget >= the number of settings every setting is measured.
+
+    Tries count only if the default setting is still about as fast after them as it was at best. If not, the phone is
+    slowed down (heat, another app): wait for it to recover, throw those tries away and repeat them.
+    """
     grid = all_settings(space)
     X = np.stack([_row(s, space) for s in grid])
     base = measure(start)
-    drift, rows, seen = [base], [], set()
+    drift, rows, seen, spoiled = [base], [], set(), 0
 
-    def add(s: Setting, m: Sample) -> None:
-        b = drift[-1]
-        ok = m.same and m.advice_s <= advice_limit
-        rows.append({"setting": asdict(s), **asdict(m), "ratio": m.vision_ms / b.vision_ms, "feasible": ok})
-        seen.add(s)
-        log(f"{len(rows):3d}  {m.vision_ms:6.1f} ms ({m.vision_ms / b.vision_ms:4.2f}x)  advice {m.advice_s:4.1f} s  "
-            f"{'ok ' if ok else 'NO '} {describe(s)}")
+    def slow(m: Sample) -> bool:
+        return m.vision_ms > 1.6 * min(d.vision_ms for d in drift)
 
     def default_again() -> Sample:
         m = measure(start)
@@ -93,24 +95,58 @@ def search(measure: Callable[[Setting], Sample], budget: int = 20, advice_limit:
             m = sorted([m, measure(start), measure(start)], key=lambda x: x.vision_ms)[1]
         return m
 
-    add(start, base)
-    while len(rows) < min(budget, len(grid)):
-        if len(rows) % recheck == 0:
-            drift.append(default_again())
-        P = np.stack([_row(Setting(**r["setting"]), space) for r in rows])
-        v, dv = _predict(P, np.log([r["ratio"] for r in rows]), X)
-        a, _ = _predict(P, np.log([max(1e-3, r["advice_s"]) for r in rows]), X)
-        # optimistic about unknown speed, and a growing penalty where advice is expected to be too slow
-        cost = v - 0.5 * dv + 2.0 * np.maximum(0.0, a - np.log(advice_limit))
-        i = min((i for i, s in enumerate(grid) if s not in seen), key=lambda i: cost[i])
-        add(grid[i], measure(grid[i]))
+    def entry(s: Setting, m: Sample) -> dict:
+        ratio, ok = m.vision_ms / drift[-1].vision_ms, m.same and m.advice_s <= advice_limit
+        log(f"{len(rows) + len(new) + 1:3d}  {m.vision_ms:6.1f} ms ({ratio:4.2f}x)  advice {m.advice_s:4.1f} s  "
+            f"{'ok ' if ok else 'NO '} {describe(s)}")
+        return {"setting": asdict(s), **asdict(m), "ratio": ratio, "feasible": ok}
+
+    new: list[dict] = []
+    new.append(entry(start, base))
+    seen.add(start)
+    n = min(budget, len(grid))
+    while True:
+        if len(new) >= recheck or len(rows) + len(new) >= n:
+            d = default_again()
+            if slow(d):
+                spoiled += 1
+                log(f"the phone has slowed down (default {d.vision_ms:.0f} ms): last {len(new)} tries dropped, letting it rest")
+                seen -= {Setting(**r["setting"]) for r in new}
+                new = []
+                for _ in range(10):
+                    rest(60)
+                    d = measure(start)
+                    if not slow(d):
+                        break
+                if slow(d) or spoiled > 5:
+                    log("it does not recover: stopping with what was measured before")
+                    break
+            drift.append(d)
+            rows, new = rows + new, []
+            if len(rows) >= n:
+                break
+        known = rows + new
+        if known:
+            P = np.stack([_row(Setting(**r["setting"]), space) for r in known])
+            v, dv = _predict(P, np.log([r["ratio"] for r in known]), X)
+            a, _ = _predict(P, np.log([max(1e-3, r["advice_s"]) for r in known]), X)
+            # optimistic about unknown speed, and a growing penalty where advice is expected to be too slow
+            cost = v - 0.5 * dv + 2.0 * np.maximum(0.0, a - np.log(advice_limit))
+        else:
+            cost = np.zeros(len(grid))
+        k = min((i for i, s in enumerate(grid) if s not in seen), key=lambda i: cost[i])
+        new.append(entry(grid[k], measure(grid[k])))
+        seen.add(grid[k])
     top = sorted((r for r in rows if r["feasible"]), key=lambda r: r["ratio"])[:3]
     again: list[list[Sample]] = [[] for _ in top]
-    if len(top) > 1:
+    if len(top) > 1 and not slow(d):
         log("measuring the best three twice more...")
         for order in (1, -1):
             for i in range(len(top))[::order]:
-                again[i].append(measure(Setting(**top[i]["setting"])))
+                m = measure(Setting(**top[i]["setting"]))
+                again[i].append(m)
+                log(f"     {m.vision_ms:6.1f} ms  advice {m.advice_s:4.1f} s  {'same' if m.same else 'OTHER'} decisions  "
+                    f"{describe(Setting(**top[i]['setting']))}")
     for r, m in zip(top, again, strict=True):
         r["finals_ms"] = [x.vision_ms for x in m]
         r["feasible"] = all(x.same for x in m) and (not m or st.mean(x.advice_s for x in m) <= advice_limit)
@@ -119,7 +155,7 @@ def search(measure: Callable[[Setting], Sample], budget: int = 20, advice_limit:
     ms = [st.mean(r["finals_ms"]) if r["finals_ms"] else r["vision_ms"] for r in good]
     near = [r for r, v in zip(good, ms, strict=True) if v <= 1.03 * min(ms)]
     best = min(near, key=lambda r: sum(r["setting"][k] != v for k, v in asdict(start).items())) if near else None
-    return {"best": best and best["setting"], "default": asdict(start), "evaluations": len(rows), "settings": len(grid),
+    return {"best": best and best["setting"], "default": asdict(start), "evaluations": len(rows), "settings": len(grid), "spoiled": spoiled,
             "drift": [round(b.vision_ms / base.vision_ms, 3) for b in drift], "advice_limit_s": advice_limit, "rows": rows}
 
 
@@ -153,6 +189,14 @@ class StationProbe:
         self.ref: list[str] | None = None
 
     def __call__(self, s: Setting) -> Sample:
+        g = self.windows(s)
+        try:
+            return next(g)
+        finally:
+            g.close()
+
+    def windows(self, s: Setting) -> Iterator[Sample]:
+        """One Sample per `boards` boards, without stopping in between, for as long as the caller asks."""
         from dataclasses import replace
 
         from .agent.assistant import explain_messages, operator_note
@@ -185,20 +229,36 @@ class StationProbe:
             insp.inspect(test)
         th = threading.Thread(target=talk, daemon=True)
         th.start()
-        ms, got = [], []
         try:
-            for i in range(self.boards):
-                t = time.perf_counter()
-                test, insp.template = self.pairs[i % len(self.pairs)]
-                r = insp.inspect(test)
-                ms.append((time.perf_counter() - t) * 1e3)
-                got.append(r.decision)
-                time.sleep(max(0.0, self.period - (time.perf_counter() - t)))
+            while True:
+                ms, got = [], []
+                for i in range(self.boards):
+                    t = time.perf_counter()
+                    test, insp.template = self.pairs[i % len(self.pairs)]
+                    r = insp.inspect(test)
+                    ms.append((time.perf_counter() - t) * 1e3)
+                    got.append(r.decision)
+                    time.sleep(max(0.0, self.period - (time.perf_counter() - t)))
+                while not spans and not failed and th.is_alive():      # at least one whole explanation per window
+                    time.sleep(0.05)
+                if failed:
+                    raise RuntimeError(f"Llama stopped during the measurement: {failed[0]!r}")
+                done, self.ref = spans[:], self.ref or got
+                del spans[:len(done)]
+                yield Sample(st.mean(ms), sorted(ms)[int(0.95 * (len(ms) - 1))], st.mean(done), got == self.ref, len(ms), len(done))
         finally:
             stop.set()
             th.join(self.cfg.runner.timeout_s)
             runner.close()
-        if failed:
-            raise RuntimeError(f"Llama stopped during the measurement: {failed[0]!r}")
-        self.ref = self.ref or got
-        return Sample(st.mean(ms), sorted(ms)[int(0.95 * (len(ms) - 1))], st.mean(spans), got == self.ref, len(ms), len(spans))
+
+
+def battery() -> dict:
+    """Battery temperature (C), level (%) and current (mA), as far as this phone tells. Needs the Termux:API app."""
+    try:
+        out = subprocess.run(["termux-battery-status"], capture_output=True, text=True, timeout=8).stdout
+        d = json.loads(out)
+        ma = d.get("current")
+        return {"temp_c": d.get("temperature"), "level": d.get("percentage"), "plugged": d.get("plugged"),
+                "current_ma": round(ma / 1000) if isinstance(ma, int) and abs(ma) > 20_000 else ma}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
