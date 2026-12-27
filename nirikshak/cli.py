@@ -71,9 +71,11 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live, station=None):
     # A live camera is sampled a few times a second and may wait at an empty table for ever; --max counts judgements.
     src = station.photos() if station else frames(a.source, a.max if folder else None, a.fps if folder or a.fps else 4.0)
     views = ((timed(p), p, name) for name, p in src) if folder else (
-        (v, p, "") if ready else (v, p, None) for v, p, ready in placements(src, timed))
-    n = 0
+        (v, p, "") if ready else (v, p, None) for v, p, ready in placements(
+            src, timed, keep=station.settled if station else None))
+    n, prev = 0, None
     for v, photo, name in views:
+        before, prev = prev, v
         if station and (name is None or station.mode == "teach"):
             if name is None:
                 station.saw(v)
@@ -89,6 +91,8 @@ def _sheets(insp: Inspector, a: argparse.Namespace, live, station=None):
             insp.same_as = station.same_piece(v)
         gold = golden_path(a.sheets, v.board) if v.img is not None else None
         insp.template = cv2.imread(str(gold), cv2.IMREAD_GRAYSCALE) if gold and gold.exists() else None
+        # A live board stood still for two frames: the first one is a free second opinion.
+        insp.second = before.img if before and not folder and before.sheet == v.sheet else None
         yield f"{v.name} {name or f'#{n}'}", v.img, v.problem, {"rectify": ms[0]}
         if station:
             station.judged(v, insp.same_as or insp.last_row)

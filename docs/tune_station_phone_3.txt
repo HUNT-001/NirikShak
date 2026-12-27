@@ -1,0 +1,7 @@
+OnePlus N6 (Dimensity 6360), 27 Dec 2026, commit 0e6a449
+$ nirikshak --config configs/phone.toml tune-station --source ~/pairs --report tune3.json
+confirmation of the winner against the default, 5 alternating pairs of 24 inspections, Llama generating all the time:
+default: vision 4 threads on any, Llama 2 on any                    420.02 ms, p95 533.68, advice 2.37 s
+best:    vision 4 threads on any, Llama 2 on big, Llama paused      229.16 ms, p95 243.57, advice 3.17 s
+ratio median 0.546, range 0.536-0.569, same decisions
+finals: 241.2 235.0 (vision 4 big, Llama 2 any) | 227.6 225.9 (vision 4 any, Llama 2 big) | 229.7 229.8 (vision 1 any, Llama 2 any), all paused

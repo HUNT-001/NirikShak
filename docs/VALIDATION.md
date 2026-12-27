@@ -7,30 +7,30 @@ Thresholds: reject at confidence 0.5, ask a human from 0.3. Match rule: IoU > 0.
 
 | Test images | Images | Defects | Precision | Recall | F1 | Macro F1 | mAP@0.33 | mAP@0.5 |
 |---|---|---|---|---|---|---|---|---|
-| All | 500 | 3140 | 0.945 | 0.9583 | 0.9516 | 0.9548 | 0.9566 | 0.9423 |
-| Board groups also in training | 168 | 1045 | 0.9383 | 0.9598 | 0.9489 | 0.9546 | 0.9569 | 0.9494 |
-| **Board groups never in training** | 332 | 2095 | 0.9485 | 0.9575 | 0.953 | 0.9549 | 0.9567 | 0.9387 |
+| All | 500 | 3140 | 0.9543 | 0.964 | 0.9591 | 0.9615 | 0.9619 | 0.9494 |
+| Board groups also in training | 168 | 1045 | 0.9492 | 0.9646 | 0.9568 | 0.9618 | 0.9618 | 0.9558 |
+| **Board groups never in training** | 332 | 2095 | 0.9569 | 0.9637 | 0.9603 | 0.9612 | 0.9621 | 0.9462 |
 
 ## 2. Per defect type
 
 | Type | Defects | Precision | Recall (95% interval) | F1 | AP@0.33 | AP@0.5 |
 |---|---|---|---|---|---|---|
-| open | 659 | 0.918 | 0.935 (0.913–0.951) | 0.9263 | 0.9272 | 0.8994 |
-| short | 478 | 0.9673 | 0.929 (0.902–0.949) | 0.9477 | 0.9248 | 0.8939 |
-| mousebite | 586 | 0.8969 | 0.951 (0.930–0.965) | 0.9229 | 0.9436 | 0.9297 |
-| spur | 483 | 0.9325 | 0.973 (0.955–0.984) | 0.9524 | 0.97 | 0.9601 |
-| copper | 464 | 0.9978 | 0.994 (0.981–0.998) | 0.9957 | 0.9933 | 0.9933 |
+| open | 659 | 0.9371 | 0.950 (0.930–0.964) | 0.9435 | 0.9428 | 0.9212 |
+| short | 478 | 0.959 | 0.929 (0.902–0.949) | 0.9437 | 0.9248 | 0.8961 |
+| mousebite | 586 | 0.9107 | 0.957 (0.938–0.971) | 0.9334 | 0.9508 | 0.9336 |
+| spur | 483 | 0.9556 | 0.979 (0.962–0.989) | 0.9673 | 0.9766 | 0.9726 |
+| copper | 464 | 0.9978 | 0.996 (0.984–0.999) | 0.9968 | 0.9955 | 0.9955 |
 | pin-hole | 470 | 0.9872 | 0.981 (0.964–0.990) | 0.984 | 0.9806 | 0.9774 |
 
-Confusion matrix (rows: true type). False alarms with no matching defect: 132.
+Confusion matrix (rows: true type). False alarms with no matching defect: 106.
 
 | | missed | open | short | mousebite | spur | copper | pin-hole |
 |---|---|---|---|---|---|---|---|
-| **open** | 22 | 616 | 0 | 21 | 0 | 0 | 0 |
+| **open** | 15 | 626 | 0 | 18 | 0 | 0 | 0 |
 | **short** | 23 | 0 | 444 | 0 | 10 | 1 | 0 |
-| **mousebite** | 24 | 4 | 0 | 557 | 0 | 0 | 1 |
-| **spur** | 10 | 0 | 3 | 0 | 470 | 0 | 0 |
-| **copper** | 1 | 0 | 0 | 0 | 2 | 461 | 0 |
+| **mousebite** | 21 | 3 | 0 | 561 | 0 | 0 | 1 |
+| **spur** | 7 | 0 | 3 | 0 | 473 | 0 | 0 |
+| **copper** | 0 | 0 | 0 | 0 | 2 | 462 | 0 |
 | **pin-hole** | 8 | 0 | 0 | 1 | 0 | 0 | 461 |
 
 ## 3. Defective boards
@@ -41,7 +41,7 @@ PASS here is an escaped board. INVALID goes to a human as an unusable image.
 |---|---|---|---|---|
 | as captured | 0 | 497 | 0 | 3 |
 | rotated 1 deg | 0 | 497 | 0 | 3 |
-| rotated 3 deg | 0 | 486 | 0 | 14 |
+| rotated 3 deg | 0 | 485 | 0 | 15 |
 | contrast halved | 0 | 497 | 0 | 3 |
 | noise, sd 10 | 0 | 497 | 0 | 3 |
 | defocus, sigma 0.7 px | 0 | 497 | 0 | 3 |
@@ -53,9 +53,9 @@ Golden images re-captured in software with up to 1 degree, 6 px and noise. They 
 | Input | PASS | REJECT | ESCALATE | INVALID |
 |---|---|---|---|---|
 | as captured | 496 | 0 | 1 | 3 |
-| rotated 1 deg | 447 | 0 | 49 | 4 |
-| rotated 3 deg | 335 | 50 | 103 | 12 |
-| contrast halved | 492 | 2 | 3 | 3 |
+| rotated 1 deg | 447 | 1 | 49 | 3 |
+| rotated 3 deg | 342 | 50 | 91 | 17 |
+| contrast halved | 496 | 0 | 1 | 3 |
 | noise, sd 10 | 496 | 0 | 1 | 3 |
 | defocus, sigma 0.7 px | 494 | 0 | 3 | 3 |
 
@@ -83,10 +83,10 @@ Passed: 0 of 5500. Rejected as defective: 1 of 5500. The inputs reuse the same 5
 
 | Confidence | Precision | Recall | F1 |
 |---|---|---|---|
-| 0.1 | 0.8677 | 0.9887 | 0.9242 |
-| 0.2 | 0.9338 | 0.9875 | 0.9599 |
-| 0.3 | 0.9617 | 0.9865 | 0.9739 |
-| 0.4 | 0.9748 | 0.9841 | 0.9794 |
-| 0.5 | 0.982 | 0.9818 | 0.9819 |
-| 0.6 | 0.9879 | 0.9766 | 0.9822 |
-| 0.7 | 0.9907 | 0.9657 | 0.978 |
+| 0.1 | 0.8684 | 0.9885 | 0.9245 |
+| 0.2 | 0.9336 | 0.9875 | 0.9598 |
+| 0.3 | 0.9609 | 0.9866 | 0.9736 |
+| 0.4 | 0.9749 | 0.9843 | 0.9796 |
+| 0.5 | 0.9824 | 0.9812 | 0.9818 |
+| 0.6 | 0.9885 | 0.9758 | 0.9821 |
+| 0.7 | 0.9907 | 0.9654 | 0.9779 |

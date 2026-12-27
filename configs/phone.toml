@@ -12,6 +12,7 @@ name = "demo-board"
 template = ""                      # e.g. "products/board_a/golden.png"
 ref_model = "models/deeppcb_ref"                     # e.g. "models/deeppcb_ref"
 reject_conf = 0.5
+sure_conf = 0.8                    # a reject below this must show in a second photo too, or a person decides
 escalate_conf = 0.3
 customer_class = "not set"          # fill in from the customer specification
 station = "AOI-1"
@@ -57,9 +58,9 @@ workdir = "/data/data/com.termux/files/home/llama"
 seq_len = 1024                     # must match the export's --max_seq_length
 max_new_tokens = 160
 threads = 2   # Dimensity 6360: 2 big A76 cores; the 6 little A55s slow decode
-cores = "any"
+cores = "big"
 
-[runtime]                          # found by `nirikshak tune-station` on the OnePlus N6, 24 Dec 2026
-vision_threads = 2
-vision_cores = "any"
-pause_llm = true                   # freeze Llama for the ~0.1 s a board is inspected
+[runtime]                          # found by `nirikshak tune-station` on the OnePlus N6, 27 Dec 2026
+vision_threads = 4
+vision_cores = "big"               # as fast as "any" in the tuner; keeps the live station off the slow cores between boards
+pause_llm = true                   # freeze Llama while a board is inspected

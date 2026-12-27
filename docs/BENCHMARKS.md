@@ -21,7 +21,7 @@ Reproduce: `make bench-deeppcb PCB=path/to/DeepPCB/PCBData`.
 - **template_free_auto**: lattice/texture mode with no golden image; DeepPCB boards are not periodic, so this is the expected weak case.
 - The italic row is the dataset authors' own supervised CNN on a GPU, quoted from their README; it is not re-run here.
 
-**25 Dec 2026: a flattening step was added** after the affine alignment (`flatten_warp`: one smooth surface per axis, 42 numbers for the whole board). It was built because real paper prints are not flat. On DeepPCB the test F1 goes from 0.942 to 0.952 (precision 0.933 to 0.945, recall 0.952 to 0.959). It was switched on because of the photos and because it does no harm in the leave-one-group-out check on trainval (0.9812 with and without it), not because of the test result. The test result of a first version was seen before that decision, so read the gain with care. The tables here and in the Phase 1 report were made without the step. On the same day a rule was added that sends big unexplained differences to a person: of 500 simulated good boards turned by 1 degree, 49 now go to a person instead of 25, and none is rejected.
+**25 Dec 2026: a flattening step was added** after the affine alignment (`flatten_warp`: one smooth surface per axis, 42 numbers for the whole board). It was built because real paper prints are not flat. On DeepPCB the test F1 goes from 0.942 to 0.952 (precision 0.933 to 0.945, recall 0.952 to 0.959). **27 Dec:** kept calm where a board has no copper, plus one finer last pass: 0.959 (precision 0.954, recall 0.964). Both settings were chosen on the paper photos, not on DeepPCB. It was switched on because of the photos and because it does no harm in the leave-one-group-out check on trainval (0.9812 with and without it), not because of the test result. The test result of a first version was seen before that decision, so read the gain with care. The tables here and in the Phase 1 report were made without the step. On the same day a rule was added that sends big unexplained differences to a person: of 500 simulated good boards turned by 1 degree, 49 now go to a person instead of 25, and none is rejected.
 
 Per-type results, board groups never seen in training, and bad-photo tests are in [VALIDATION.md](VALIDATION.md). F1 there is 0.9422, not the 0.9428 above. About half of that gap comes from now counting regions at exactly the 0.5 threshold; the rest is not traced (the two runs used different machines).
 
@@ -84,16 +84,18 @@ Llama rescued some questions but doubled the wrong readings ("kal" became "this 
 
 `nirikshak tune-station` measures inspection time while Llama writes explanations without a break, one board every 0.5 s. It searches 162 settings (threads, core type, pausing Llama during an inspection) on a small budget. A setting is refused if any decision changes or if advice takes longer than 4 s.
 
-**OnePlus N6, 26 Dec 2026, current result.** 20 settings, then the winner against the unpinned default, 5 alternating pairs of 24 inspections:
+**OnePlus N6, 27 Dec 2026, current result.** 20 settings, then the winner against the unpinned default, 5 alternating pairs of 24 inspections:
 
 | Llama generating all the time | Mean inspection | p95 | Mean time per explanation |
 |---|---|---|---|
-| Default (4 vision threads, 2 Llama threads, both running freely) | 462 ms | 582 ms | 2.37 s |
-| Found (vision on the big cores, Llama paused during an inspection) | **244 ms** | **280 ms** | 3.45 s |
+| Default (4 vision threads, 2 Llama threads, both running freely) | 420 ms | 534 ms | 2.37 s |
+| Found (Llama on the big cores and paused during an inspection) | **229 ms** | **244 ms** | 3.17 s |
 
-Pair by pair **0.53x** the time (range 0.53-0.61), same decisions; explanations take about 1 s longer. Full log: [tune_station_phone_2.txt](tune_station_phone_2.txt).
+Pair by pair **0.55x** the time (range 0.54-0.57), same decisions; explanations take about 0.8 s longer. [Summary](tune_station_phone_3.txt). The day before: 462 to 244 ms, 0.53x ([log](tune_station_phone_2.txt)).
 
-- Both rows are about twice as slow as on 24 Dec. Since then the inspector also follows bent paper, and numpy ran that step on all eight cores at once, against Llama. On a fully loaded 4-core machine, limiting numpy to one thread took a real photo from 173 to 59 ms. That change is in; the phone still has to be measured with it.
+- Both rows are about twice as slow as on 24 Dec, because the inspector now also follows bent paper. With Llama paused, 1 and 4 vision threads take the same time (230 and 227 ms), so this is plain computation on one core. Limiting numpy to one thread helped only a little here (244 to 229 ms), far less than on a fully loaded 4-core PC (173 to 59 ms).
+- Since that run the bending and alignment steps were rewritten to do the same calculation with less work: 50 to 34 ms per real photo on one PC core, same decisions on 45 photos (a few ms more with the finer pass added later that day). Not yet measured on the phone.
+- Live station on the phone, before that rewrite: 657 ms p50, 949 ms p95 per judgement, of which finding the board 142 ms and aligning plus bending 468 ms (69 judgements).
 - The earlier run below had a bug: "any core" did not undo an earlier pin, so **both** of its settings ran on the two fast cores only. It is kept for the record and should not be quoted.
 
 **OnePlus N6, 24 Dec 2026, superseded.** 20 settings measured, then the winner against the default, 5 alternating pairs of 24 inspections (9 different boards, repeated). Medians over the 5 runs:

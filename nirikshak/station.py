@@ -25,6 +25,8 @@ class Station:
         self.stack = None                     # stack.Stack when a multilayer board is checked layer by layer
         self._rows: dict[int, int] = {}       # board number -> log row of the piece last seen with that number
         self._sheet: int | None = None        # sheet judged last, None once it has left the camera view
+        self._settled = False                 # the board in view has its verdict; a shaking hand does not ask for another
+        self._empty = 0                       # frames in a row without any marker; one can be a blurred frame
         self._c = threading.Condition()
         self._photo: bytes | None = None
         self._status: dict = {"state": "off", "text": "Camera is off"}
@@ -50,7 +52,7 @@ class Station:
         if mode not in ("inspect", "teach"):
             return False
         with self._c:
-            self.mode = mode
+            self.mode, self._settled = mode, False
             self._status = {"state": "wait", "text": "Place a good board" if mode == "teach" else "Place a board"}
         return True
 
@@ -60,11 +62,14 @@ class Station:
 
     def saw(self, v: View) -> None:
         """Guidance while nothing is being judged. The last verdict stays up until the board is taken away."""
-        if v.sheet is None:
-            self._sheet = None
+        self._empty = self._empty + 1 if v.sheet is None else 0
+        if self._empty >= 2:
+            self._sheet, self._settled = None, False
         with self._c:
             shown = self._status["state"] in ("PASS", "REJECT", "ESCALATE", "taught", "refused")
-            if v.sheet is None:
+            if v.sheet is None and self._settled:
+                pass
+            elif v.sheet is None:
                 self._status = {"state": "wait", "text": "Place a good board" if self.mode == "teach" else "Place a board"}
             elif not shown:
                 self._status = {"state": "hold", "text": v.problem or "Hold still"}
@@ -78,12 +83,22 @@ class Station:
         same = layer != "open" if layer else v.sheet == self._sheet
         return self._rows.get(v.board, 0) if same else 0
 
+    def settled(self) -> bool:
+        return self._settled
+
+    def act(self, do: str, layer: int | None = None) -> bool:
+        """A button on the layer card. The board in view may then be judged again."""
+        ok = self.stack is not None and self.stack.act(do, layer)
+        self._settled = self._settled and not ok
+        return ok
+
     def judged(self, v: View, row: int) -> None:
-        self._sheet = v.sheet
+        self._sheet, self._settled = v.sheet, not v.problem
         self._rows[v.board] = row
 
     def teach(self, v: View) -> bool:
         ok, text = teach(v, self.sheets)
+        self._settled = ok                    # a refused one may be tried again closer or straighter
         self.say("taught" if ok else "refused", text)
         return ok
 

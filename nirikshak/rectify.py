@@ -9,7 +9,7 @@ The markers fix position, rotation, tilt and scale. Uneven light is removed by d
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -125,31 +125,35 @@ class Rectifier:
 
 
 def placements(frames: Iterable[tuple[str, np.ndarray | None]], rect: Rectifier | None = None, still_px: float = 6.0,
-               patience: int = 5) -> Iterator[tuple[View, np.ndarray | None, bool]]:
+               patience: int = 5, keep: Callable[[], bool] | None = None) -> Iterator[tuple[View, np.ndarray | None, bool]]:
     """Turn a live stream into one judgement per board put under the camera.
 
     Yields (view, photo, ready). `ready` is True once per placement: when all markers stood still in two frames in
     a row, or when the board could not be read for `patience` frames in a row (its problem is then reported).
     An empty table is never reported. Taking the board away, or moving it, arms the next judgement.
+    A camera held in the hand moves all the time: while `keep()` is true, moving does not count, only another sheet does.
     """
     rect = rect or Rectifier()
     last: View | None = None
-    done, bad = False, 0
+    done, bad, judged = False, 0, None
     for _, photo in frames:
         v = rect(photo)
         still = (last is not None and v.sheet == last.sheet and v.corners is not None and last.corners is not None
                  and float(np.abs(v.corners - last.corners).max()) < still_px)
         if v.sheet is None and photo is not None:      # empty table
-            done, bad = False, 0
+            done, bad = done and keep is not None, 0
         elif v.problem:
             bad += 1
             if last is not None and v.sheet != last.sheet:
-                done, bad = False, 1
+                bad = 1
+                done = done and keep is not None and v.sheet == judged
         else:
             bad = 0
-            if not still:
+            if not still and (keep is None or not keep() or v.sheet != judged):
                 done = False
-        ready = not done and (bad >= patience or (still and not v.problem))
+        ready = not done and (bad >= patience or (still and not v.problem and not last.problem))
+        if ready:
+            judged = v.sheet
         done = done or ready
         last = v
         yield v, photo, ready

@@ -848,7 +848,7 @@ def test_two_photos_of_one_bad_board_are_not_a_repeating_defect(tmp_path):
     shoot(3, REJECT)
     assert same() == 1 and db.stats()[REJECT]["count"] == 1 and PASS not in db.stats()
     assert len(db.recent()) == 3 and db.trend()["parts"] == 1 and len(db.between(0, 1e12)) == 1
-    st.saw(View(None))                                  # taken away: the next one is another board
+    st.saw(View(None)) or st.saw(View(None))                                  # taken away: the next one is another board
     shoot(3, REJECT)
     assert same() == 2                                  # so a real repeating defect is still seen
     st.stack = Stack(db, [0, 1])
@@ -870,3 +870,58 @@ def test_log_of_an_older_version_still_opens(tmp_path):
     c.commit()
     c.close()
     assert Store(tmp_path / "old.db").stats()[PASS]["count"] == 1
+
+
+def test_a_shaking_hand_gets_one_verdict_per_board(tmp_path):
+    """Seen on the phone: one good board was judged 40 times, and one of those 40 was a false reject."""
+    from nirikshak.rectify import View, placements
+    from nirikshak.station import Station
+    st = Station(tmp_path)
+    ok = np.zeros((9, 9), np.uint8)
+
+    def view(sheet, at, problem=""):
+        return View(sheet, None if problem else ok, problem, np.full((4, 2), float(at)))
+    gone = View(None)
+    seq = [view(6, 0), view(6, 1), view(6, 90), view(6, 91), gone, view(6, 50), view(6, 51), view(6, 52, "blur"), view(6, 53), view(6, 54),
+           view(3, 0), view(3, 1),                                    # another sheet, without an empty table between
+           gone, gone, view(3, 1), view(3, 2),                        # really taken away
+           view(5, 0, "cut"), *[view(5, 0, "cut")] * 6, view(5, 90), view(5, 91)]   # unusable, then moved into view
+    it, got = iter(seq), []
+    for i, (v, _, ready) in enumerate(placements((("", ok) for _ in seq), lambda _: next(it), keep=st.settled)):
+        if ready:
+            got.append(i)
+            st.judged(v, i)
+        else:
+            st.saw(v)
+    assert got == [1, 11, 15, 20, 24]
+
+
+def test_a_borderline_reject_needs_a_second_photo(tmp_path, monkeypatch):
+    insp = Inspector(Config(db=str(tmp_path / "i.db")), advise=False)
+    insp.template = np.zeros((9, 9), np.uint8)
+    one, two = np.zeros((9, 9), np.uint8), np.ones((9, 9), np.uint8)
+    for first, other, want in ((0.52, 0.0, ESCALATE), (0.52, 0.4, ESCALATE), (0.52, 0.7, REJECT), (1.0, 0.0, REJECT), (0.4, 0.0, ESCALATE)):
+        def fake(img, first=first, other=other):
+            p = other if img is two else first
+            return (REJECT if p >= 0.5 else ESCALATE if p >= 0.3 else PASS), p, p, [], {"invalid": None}
+        monkeypatch.setattr(insp, "_reference", fake)
+        insp.second = two
+        assert insp.inspect(one).decision == want
+    insp.second = None
+    monkeypatch.setattr(insp, "_reference", lambda img: (REJECT, 0.52, 0.52, [], {"invalid": None}))
+    assert insp.inspect(one).decision == REJECT                     # nothing to compare with: stay strict
+
+
+def test_bending_is_followed_on_a_board_with_an_empty_area():
+    """A real board with no copper on one side: the fitted surface ran off there and the whole correction was dropped."""
+    from nirikshak.reference import flatten_warp
+    ref = np.full((660, 660), 245, np.uint8)
+    for k in range(9):
+        cv2.rectangle(ref, (30, 30 + 70 * k), (200, 60 + 70 * k), 30, -1)
+        cv2.circle(ref, (170, 80 + 70 * k), 9, 30, -1)
+    x, y = np.meshgrid(np.linspace(-1, 1, 660, dtype=np.float32), np.linspace(-1, 1, 660, dtype=np.float32))
+    gx, gy = np.meshgrid(np.arange(660, dtype=np.float32), np.arange(660, dtype=np.float32))
+    test = cv2.remap(ref, gx + 4 * y ** 2, gy + 5 * x ** 2, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    photo = np.clip(test + np.random.default_rng(0).normal(0, 4, test.shape), 0, 255).astype(np.uint8)
+    before, after = (float(np.abs(a.astype(int) - test).mean()) for a in (ref, flatten_warp(photo, ref)))
+    assert after < 0.1 * before

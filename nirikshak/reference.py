@@ -67,7 +67,8 @@ def align(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray
 def align_warp(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.ndarray, float, np.ndarray]:
     """`ref` warped into `test` coordinates, the ECC correlation (-1 if ECC failed), and the 2x3 test -> ref warp."""
     t, r = _gray(test).astype(np.float32), _gray(ref).astype(np.float32)
-    (dx, dy), _ = cv2.phaseCorrelate(r, t)
+    small = [cv2.resize(i, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) for i in (r, t)]
+    dx, dy = (2 * d for d in cv2.phaseCorrelate(*small)[0])      # only the starting point for ECC: half size is enough
     if abs(dx) > 0.1 * t.shape[1] or abs(dy) > 0.1 * t.shape[0]:
         dx = dy = 0.0
     s = cfg.ecc_scale
@@ -84,11 +85,14 @@ def align_warp(test: np.ndarray, ref: np.ndarray, cfg: RefConfig) -> tuple[np.nd
         if cc > best_cc:
             best_cc, best_W = cc, W.copy()
             best_W[:, 2] /= s
-        if best_cc >= cfg.ecc_good:
+        if best_cc >= cfg.ecc_good or (best_cc >= 0.9 and max(abs(dx), abs(dy)) < 8):   # a small shift: same answer from both
             break
     warped = cv2.warpAffine(_gray(ref), best_W, (t.shape[1], t.shape[0]),
                             flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
     return warped, float(best_cc), best_W
+
+
+CALM = 100.0               # results on real photos are the same from 20 to 500
 
 
 def flatten_warp(test: np.ndarray, ref: np.ndarray, max_shift: float = 16.0) -> np.ndarray:
@@ -104,15 +108,23 @@ def flatten_warp(test: np.ndarray, ref: np.ndarray, max_shift: float = 16.0) -> 
     X, Y = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n))
     grid = np.zeros((n * n, 2), np.float32)            # shift at the grid points, half-scale px
 
+    def powers(x: np.ndarray, deg: int) -> list[np.ndarray]:
+        out = [np.ones(x.shape, np.float32), x.astype(np.float32)]
+        while len(out) <= deg:
+            out.append(out[-1] * out[1])
+        return out
+
     def basis(x: np.ndarray, y: np.ndarray, deg: int) -> np.ndarray:
-        return np.stack([x ** i * y ** j for i in range(deg + 1) for j in range(deg + 1 - i)], -1).astype(np.float32)
+        """One row per term x^i y^j with i + j <= deg."""
+        px, py = powers(x, deg), powers(y, deg)
+        return np.stack([px[i] * py[j] for i in range(deg + 1) for j in range(deg + 1 - i)])
 
     def at(f: np.ndarray, x: np.ndarray, y: np.ndarray, hh: float, ww: float) -> np.ndarray:
         return cv2.remap(f.reshape(n, n).astype(np.float32), (x * ((n - 1) / ww)).astype(np.float32),
                          (y * ((n - 1) / hh)).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
     blurred = 0.0
-    for deg, blur, iters in ((3, 3.0, 5), (3, 1.5, 4), (5, 1.5, 5)):
+    for deg, blur, iters in ((3, 3.0, 5), (3, 1.5, 4), (5, 1.5, 5), (5, 1.0, 5)):
         if blur != blurred:
             blurred = blur
             t, r = (cv2.GaussianBlur(i, (0, 0), blur).astype(np.float32) for i in half)
@@ -123,24 +135,48 @@ def flatten_warp(test: np.ndarray, ref: np.ndarray, max_shift: float = 16.0) -> 
             # Evenly spread over the board, always the same ones. Fewer (3000-6000) turned a good photo into a reject.
             ys, xs = np.unravel_index(edge[np.linspace(0, len(edge) - 1, min(len(edge), 12000)).astype(int)], t.shape)
             x0, y0 = (a.reshape(1, -1).astype(np.float32) for a in (xs, ys))
-        B = basis(xs / (w / 4) - 1, ys / (h / 4) - 1, deg)
-        A = np.concatenate([gx[ys, xs, None] * B, gy[ys, xs, None] * B], 1)
+            ex, ey, te = gx[ys, xs], gy[ys, xs], t[ys, xs]
+            gg = np.stack([ex * ex, ex * ey, ey * ey], 1)
+            px, py = xs / (w / 4) - 1, ys / (h / 4) - 1
+        # The normal equations only need sums of weight * gradients * x^a y^b: 66 sums instead of a 42-column product.
+        terms = [(i, j) for i in range(deg + 1) for j in range(deg + 1 - i)]
+        big = {(i, j): k for k, (i, j) in enumerate((i, j) for i in range(2 * deg + 1) for j in range(2 * deg + 1 - i))}
+        pick = np.array([[big[a + c, b + d] for c, d in terms] for a, b in terms])
+        M = basis(px, py, 2 * deg)
+        B = M[[big[k] for k in terms]]
         sx, sy = (at(grid[:, k], x0, y0, h / 2, w / 2) for k in (0, 1))
-        p = np.zeros((2, B.shape[1]), np.float32)
+        p = np.zeros((2, len(terms)), np.float32)
+        # Where the board has no copper nothing holds the surface, and it used to run off by 100 px and more. A weak pull
+        # towards "no shift", the same everywhere, keeps it calm there and is far too weak to matter where there are edges.
+        G = basis(X.ravel(), Y.ravel(), deg).astype(np.float64)
+        calm = CALM * (G @ G.T)
         for _ in range(iters):
-            e = t[ys, xs] - cv2.remap(r, x0 + sx + (B @ p[0])[None], y0 + sy + (B @ p[1])[None], cv2.INTER_LINEAR,
-                                      borderMode=cv2.BORDER_REPLICATE)[0]
+            u, v = p @ B
+            e = te - cv2.remap(r, x0 + sx + u[None], y0 + sy + v[None], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[0]
             wt = np.minimum(1.0, 15.0 / np.maximum(np.abs(e), 1e-3))
-            d = np.linalg.solve(A.T @ (A * wt[:, None]) + 50.0 * np.eye(A.shape[1]), A.T @ (wt * e))
+            S = (M @ (gg * wt[:, None])).astype(np.float64)
+            xx, xy, yy = (S[:, k][pick] for k in range(3))
+            N = np.block([[xx, xy], [xy, yy]])
+            we = wt * e
+            rhs = np.concatenate([B @ (ex * we) - calm @ p[0], B @ (ey * we) - calm @ p[1]])
+            d = np.linalg.solve(N + np.kron(np.eye(2), calm), rhs.astype(np.float64))
             p += d.reshape(2, -1).astype(np.float32)
             if np.abs(d).max() < 0.02:
                 break
-        grid += basis(X.ravel(), Y.ravel(), deg) @ p.T
+        grid += (p @ G).T.astype(np.float32)
     if 2 * np.abs(grid).max() > max_shift:             # not gentle bending: leave it to the validity checks
         return ref
-    gu, gv = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-    fx, fy = (2 * at(grid[:, k], gu, gv, h, w) for k in (0, 1))
-    return cv2.remap(ref, gu + fx, gv + fy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    def between(size: int) -> np.ndarray:              # linear interpolation from the n grid points to every pixel
+        q = np.arange(size, dtype=np.float32) * ((n - 1) / size)
+        i = q.astype(int)
+        m = np.zeros((size, n), np.float32)
+        m[np.arange(size), i] = 1 - (q - i)
+        m[np.arange(size), i + 1] = q - i
+        return m
+    up, across = between(h), between(w).T
+    fx, fy = (up @ (2 * grid[:, k].reshape(n, n).astype(np.float32)) @ across for k in (0, 1))
+    return cv2.remap(ref, fx + np.arange(w, dtype=np.float32), fy + np.arange(h, dtype=np.float32)[:, None],
+                     cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
 
 def _copper(gray: np.ndarray, dark: bool) -> np.ndarray:
@@ -331,6 +367,7 @@ def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg:
     if gate and (why := check_image(test, ref, gate)):
         return [], {"ecc_cc": -1.0, "n_candidates": 0, "invalid": why}
     warped, cc, W = align_warp(test, ref, cfg)
+    ta = time.perf_counter()
     if cfg.flatten:
         warped = flatten_warp(test, warped)
     if gate and (why := check_alignment(test, warped, _copper(test, cfg.copper_dark), _copper(warped, cfg.copper_dark),
@@ -349,5 +386,5 @@ def inspect_pair(test: np.ndarray, ref: np.ndarray, model: RefModel | None, cfg:
         for c in cs:
             c.out_box = RefModel().expand(c.box)
     return cs, {"ecc_cc": cc, "n_candidates": len(cs), "invalid": None, "novel": novel,
-                "ms": {"align": (t1 - t0) * 1e3, "compare": (t2 - t1) * 1e3,
+                "ms": {"align": (ta - t0) * 1e3, "bend": (t1 - ta) * 1e3, "compare": (t2 - t1) * 1e3,
                        "classify": (time.perf_counter() - t2) * 1e3}}

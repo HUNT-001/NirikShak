@@ -219,7 +219,7 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
                 q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
                 if url.path == "/api/stack" and station.stack:
                     layer = q.get("layer", "")
-                    ok = station.stack.act(q.get("do", ""), int(layer) if layer.isdigit() else None)
+                    ok = station.act(q.get("do", ""), int(layer) if layer.isdigit() else None)
                 else:
                     ok = url.path == "/api/mode" and station.set_mode(q.get("m", ""))
                 if not ok:

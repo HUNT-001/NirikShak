@@ -37,6 +37,7 @@ class ProductConfig:
     template: str = ""            # golden image -> reference mode
     ref_model: str = ""           # e.g. models/deeppcb_ref
     reject_conf: float = 0.5      # reference mode: P(defect) to reject
+    sure_conf: float = 0.8        # live camera: a reject below this must be seen in a second photo too, or a person decides
     escalate_conf: float = 0.3    # reference mode: P(defect) to ask a human
     customer_class: str = "not set"
     station: str = "AOI-1"
@@ -109,6 +110,7 @@ class Inspector:
             cv2.setNumThreads(cfg.runtime.vision_threads)
         self.llm = None                            # what to pause
         self.last_row = 0
+        self.second: np.ndarray | None = None      # another photo of the same board, for borderline rejects
         self.same_as = 0                           # log row of an earlier photo of the board now under the camera
         self.calib = Calibration.load(cfg.calibration)
         self.clf = DefectClassifier(cfg.classifier_onnx or None, cfg.classifier_labels or None)
@@ -173,6 +175,11 @@ class Inspector:
         elif self.template is not None:
             decision, score, p, regions, info = self._reference(img)
             why, stages = info["invalid"] or "", info.get("ms", {})
+            if decision == REJECT and score < self.cfg.product.sure_conf and self.second is not None:
+                t1 = time.perf_counter()
+                if self._reference(self.second)[0] != REJECT:      # one photo says defect, one does not: never a PASS
+                    decision = ESCALATE
+                stages = {**stages, "second": (time.perf_counter() - t1) * 1e3}
             mode = "invalid" if why else "reference"
         else:
             reuse = self._lat if (self._n % max(1, self.cfg.lattice_refresh)) else None
