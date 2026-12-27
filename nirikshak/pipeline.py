@@ -198,7 +198,7 @@ class Inspector:
         timings = {**{k: round(v, 1) for k, v in {**(pre_ms or {}), **stages}.items()}, "total": round((time.perf_counter() - t0) * 1e3, 1)}
         res = Result(frame, decision, score, p, mode, regions, timings, reason=why)
         res.row_id = self.store.add(frame=frame, decision=decision, score=round(score, 3), p_defect=round(p, 4),
-                                    mode=mode, regions=[r.as_dict() for r in regions[:5]], latency_ms=timings["total"])
+                                    mode=mode, regions=[r.as_dict() for r in regions[:20]], latency_ms=timings["total"])
         self.last_row = res.row_id
         if self.same_as:      # before any advice: two photos of one bad board are not a repeating defect
             self.same_as = self.store.same_board(self.same_as, res.row_id)

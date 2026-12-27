@@ -5,7 +5,7 @@ Phase 1 is submitted and shortlisted. Phase 2 (PoC) is due **5 Feb 2027**, final
 | Target | Status (24 Dec 2026) | Evidence |
 |---|---|---|
 | A1 DeepPCB per type, recall >= 0.90 on open and short | **met**: open 0.950, short 0.929; the lower 95% bound is 0.930 and 0.902 | [VALIDATION.md](VALIDATION.md) section 2 |
-| A2 Other boards | unseen DeepPCB groups done (0.960 F1); HRIPCB not started | VALIDATION.md section 1 |
+| A2 Other boards | unseen DeepPCB groups done (0.960 F1); HRIPCB blocked on the campus network, to be downloaded elsewhere | VALIDATION.md section 1 |
 | A3 Own boards on the rig | camera path, teaching and the one-phone station work on real photos of printed boards ([CAMERA.md](CAMERA.md), development set); fresh photos next, then etched boards | |
 | A4 Unusable photos never PASS | **met in software** (0 of 500 in each of 11 conditions); to repeat with real photos | VALIDATION.md section 5 |
 | A5 Sustained phone run, p50/p95/p99, heat, energy | not started | |

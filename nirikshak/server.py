@@ -3,6 +3,7 @@
 GET /              page (polls the API every second)
 GET /api/recent    last inspections with advice
 GET /api/stats     counts and latency per decision, line trend
+GET /api/causes    where defects keep appearing and what to check first
 GET /frame.jpg     latest annotated frame
 GET /api/station   camera station status, if the page is the camera (station.py)
 POST /api/photo, /api/mode, /api/stack   accepted only from the phone itself
@@ -15,8 +16,11 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .agent.ask import LogAssistant
+from .causes import analyse
 from .station import MAX_PHOTO, Station
 from .store import Store
+
+CAUSE_BOARDS = 50          # the pattern should describe the process as it is now
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nirikshak QC</title><meta name="theme-color" content="#0b0f17"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><style>
@@ -61,6 +65,8 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 .cb button[aria-pressed=true],#cs{background:#0369a1;border-color:#0369a1}.cb :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .stk{margin-bottom:16px}.lay{display:grid;gap:8px;margin-top:10px}.lay div{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;background:#0e1524;border:1px solid var(--line);border-left:5px solid var(--c)}
 .lay span{flex:1;color:#c8d1e4}.lay button{min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#26324d;color:var(--tx);font:inherit;font-weight:600;cursor:pointer}
+.cm{display:flex;gap:14px;align-items:flex-start;margin-top:8px}.cm svg{width:132px;height:132px;flex:none;border:1px solid #2a3550;border-radius:8px;background:#0d1424}
+.cm p{margin:4px 0 10px;font-size:13px;line-height:1.45}.cm b{font-size:13px}.cm small{display:block;color:#8b97b0;margin-top:3px}
 @media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.kp{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <header><div class="logo">N</div><h1>Nirikshak<span>On-device industrial quality control · Arm SoC · Llama 3.2 1B</span></h1><div class="sp"></div>
@@ -76,6 +82,9 @@ svg{width:100%;height:56px;display:block;margin-top:6px}
 <section><div class="card"><div class="hd"><span>Line health</span><span id="lat"></span></div>
 <div class="bar" id="bar"></div><div class="lg"><u style="--c:var(--pass)">Pass</u><u style="--c:var(--rej)">Reject</u><u style="--c:var(--esc)">Escalate</u></div>
 <svg id="sp" viewBox="0 0 300 56" preserveAspectRatio="none"></svg></div>
+<div class="card cau" id="cau" hidden style="margin-top:16px"><div class="hd"><span>Where defects keep appearing</span><span id="cn"></span></div>
+<div class="cm"><svg id="cv" viewBox="0 0 660 660" role="img" aria-label="Board map of defect positions"></svg><div id="cx"></div></div>
+<div class="lg"><u style="--c:var(--rej)">Extra copper</u><u style="--c:var(--acc)">Missing copper</u></div></div>
 <div class="card ask" style="margin-top:16px"><div class="hd"><span>Ask about the inspections</span></div>
 <form id="af"><input id="aq" maxlength="160" placeholder="How many boards were rejected today?" aria-label="Question"><button>Ask</button></form>
 <div class="qs" id="qs"></div><div id="aa" aria-live="polite"></div></div>
@@ -100,6 +109,12 @@ async function tick(){try{
   return `<div class="ev" style="--c:${col}"><div class="r1"><span class="tag">${e.decision}</span><b>${esc(e.top_label||(e.mode==='invalid'?'image not usable':'defect'))}</b>${e.top_severity?`<span class="chip">${esc(e.top_severity)}</span>`:''}<span class="fr">${esc(e.frame)} · ${e.dup_of?'same board, counted once':e.latency_ms+' ms'}</span></div>`+
   (a?`<div class="act"><b>${esc(a.action)}</b><span class="u">${esc(a.urgency)}</span><p>${esc(a.explanation||a.note||a.root_cause)}</p>${a.explanation||a.note?`<small>Likely cause: ${esc(a.root_cause)}</small>`:''}<small>Operator check: ${esc(a.operator_check)}<br>${src(a)}${a.stats&&a.stats.decode_tok_s?' · '+a.stats.decode_tok_s.toFixed(1)+' tok/s':''}</small></div>`:'<div class="run">Advisor running…</div>')+`</div>`}).join(''):'<div class="card empty">No defects yet</div>';
 }catch(e){document.getElementById('st').textContent='offline'}}
+async function cause(){try{const c=await (await fetch('/api/causes')).json(),e=document.getElementById('cau');e.hidden=!c.patterns.length;if(e.hidden)return;
+ document.getElementById('cn').textContent='last '+c.boards+' boards';
+ document.getElementById('cv').innerHTML=(c.strip?`<rect ${c.strip.axis==='x'?`x="${c.strip.at-25}" y="0" width="50" height="660"`:`x="0" y="${c.strip.at-25}" width="660" height="50"`} fill="#f59e0b" opacity=".28"/>`:'')+
+  c.points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="11" fill="var(--${p.extra?'rej':'acc'})" opacity=".75"/>`).join('')+c.spots.map(s=>`<circle cx="${s.x}" cy="${s.y}" r="34" fill="none" stroke="#f59e0b" stroke-width="9"/>`).join('');
+ document.getElementById('cx').innerHTML=c.patterns.map(p=>`<b>${esc(p.title)}</b><p>${esc(p.text)}<small>Check first: ${esc(p.check)}</small></p>`).join('')}catch(e){}}
+cause();setInterval(cause,4000);
 const aa=document.getElementById('aa'),aq=document.getElementById('aq');let an=0;
 async function ask(q){if(!q.trim())return;const n=++an;aq.value=q;aa.textContent='Looking…';
  try{const r=await (await fetch('/api/ask?q='+encodeURIComponent(q))).json();if(n!==an)return;aa.textContent=r.answer;
@@ -166,6 +181,15 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
           trend_window: int = 50, assistant: LogAssistant | None = None, station: Station | None = None) -> ThreadingHTTPServer:
     assistant = assistant or LogAssistant(store)
 
+    known: dict = {"id": None}
+
+    def causes() -> dict:
+        """Worked out again only after a new inspection."""
+        last = store.recent(1)
+        if known["id"] != (key := last[0]["id"] if last else 0):
+            known.update(id=key, map=analyse(store.recent(CAUSE_BOARDS, boards=True)))
+        return known["map"]
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a) -> None:  # quiet
             pass
@@ -190,6 +214,8 @@ def serve(store: Store, live: LiveState, host: str = "0.0.0.0", port: int = 8000
             elif path == "/api/stats":
                 body = {"decisions": store.stats(), "trend": store.trend(trend_window)}
                 self._send(json.dumps(body).encode(), "application/json")
+            elif path == "/api/causes":
+                self._send(json.dumps(causes()).encode(), "application/json")
             elif path == "/api/ask":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q", [""])[0]
                 self._send(json.dumps(assistant.ask(q)).encode(), "application/json")

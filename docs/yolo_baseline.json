@@ -1,0 +1,503 @@
+{
+ "yolo_conf": 0.75,
+ "nirikshak_reject_conf": 0.5,
+ "holdout_groups": [
+  "group44000",
+  "group50600",
+  "group77000"
+ ],
+ "yolo": {
+  "test": {
+   "images": 500,
+   "defects": 3140,
+   "iou33": {
+    "precision": 0.9423,
+    "recall": 0.9057,
+    "f1": 0.9237,
+    "mAP": 0.8923
+   },
+   "iou50": {
+    "precision": 0.941,
+    "recall": 0.9045,
+    "f1": 0.9224,
+    "mAP": 0.8908
+   }
+  },
+  "test_groups_never_in_trainval": {
+   "images": 332,
+   "defects": 2095,
+   "iou33": {
+    "precision": 0.9565,
+    "recall": 0.9246,
+    "f1": 0.9403,
+    "mAP": 0.917
+   },
+   "iou50": {
+    "precision": 0.9551,
+    "recall": 0.9232,
+    "f1": 0.9388,
+    "mAP": 0.9153
+   }
+  },
+  "per_class_recall": {
+   "open": 0.9029,
+   "short": 0.7908,
+   "mousebite": 0.9266,
+   "spur": 0.8965,
+   "copper": 0.9397,
+   "pin-hole": 0.9766
+  },
+  "good_golden_any_detection": 47,
+  "good_recaptured_any_detection": 93
+ },
+ "nirikshak": {
+  "test": {
+   "images": 500,
+   "defects": 3140,
+   "iou33": {
+    "precision": 0.9543,
+    "recall": 0.964,
+    "f1": 0.9591,
+    "mAP": 0.9619
+   },
+   "iou50": {
+    "precision": 0.942,
+    "recall": 0.9516,
+    "f1": 0.9468,
+    "mAP": 0.9494
+   }
+  },
+  "test_groups_never_in_trainval": {
+   "images": 332,
+   "defects": 2095,
+   "iou33": {
+    "precision": 0.9569,
+    "recall": 0.9637,
+    "f1": 0.9603,
+    "mAP": 0.9621
+   },
+   "iou50": {
+    "precision": 0.9417,
+    "recall": 0.9484,
+    "f1": 0.9451,
+    "mAP": 0.9462
+   }
+  },
+  "per_class_recall": {
+   "open": 0.9499,
+   "short": 0.9289,
+   "mousebite": 0.9573,
+   "spur": 0.9793,
+   "copper": 0.9957,
+   "pin-hole": 0.9809
+  },
+  "good_recaptured": {
+   "PASS": 496,
+   "REJECT": 0,
+   "ESCALATE": 1,
+   "INVALID": 3
+  }
+ },
+ "good_boards": 500,
+ "photos": {
+  "judged_by_nirikshak": 45,
+  "straightened": 45,
+  "good_sheets": 23,
+  "good_any_yolo_detection": 7,
+  "good_not_pass_nirikshak": 2,
+  "good_reject_nirikshak": 0,
+  "defective_sheets": 22,
+  "true_defects": 230,
+  "yolo_true_found": 151,
+  "nirikshak_true_found": 230,
+  "rows": [
+   {
+    "photo": "IMG20261224222433.jpg",
+    "sheet": "board1A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224222505.jpg",
+    "sheet": "board2A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224222533.jpg",
+    "sheet": "board3A",
+    "yolo_detections": 13,
+    "nirikshak": "ESCALATE"
+   },
+   {
+    "photo": "IMG20261224222618.jpg",
+    "sheet": "board4A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224222646.jpg",
+    "sheet": "board5A",
+    "yolo_detections": 2,
+    "nirikshak": "ESCALATE"
+   },
+   {
+    "photo": "IMG20261224223647.jpg",
+    "sheet": "board1B",
+    "yolo_detections": 8,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 8,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224224456.jpg",
+    "sheet": "board5B",
+    "yolo_detections": 3,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 3,
+    "true_total": 8,
+    "nirikshak_true_found": 8
+   },
+   {
+    "photo": "IMG20261224224617.jpg",
+    "sheet": "board5B",
+    "yolo_detections": 2,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 2,
+    "true_total": 8,
+    "nirikshak_true_found": 8
+   },
+   {
+    "photo": "IMG20261224224632.jpg",
+    "sheet": "board4B",
+    "yolo_detections": 8,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 8,
+    "true_total": 9,
+    "nirikshak_true_found": 9
+   },
+   {
+    "photo": "IMG20261224224651.jpg",
+    "sheet": "board1B",
+    "yolo_detections": 8,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 8,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224224710.jpg",
+    "sheet": "board3B",
+    "yolo_detections": 13,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 4,
+    "true_total": 9,
+    "nirikshak_true_found": 9
+   },
+   {
+    "photo": "IMG20261224224723.jpg",
+    "sheet": "board2B",
+    "yolo_detections": 5,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 5,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224224750.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 11,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 12,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224225057.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 10,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 9,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224225126.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 12,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 10,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224225241.jpg",
+    "sheet": "board2B",
+    "yolo_detections": 5,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 5,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224225245.jpg",
+    "sheet": "board2B",
+    "yolo_detections": 6,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 6,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224225301.jpg",
+    "sheet": "board1B",
+    "yolo_detections": 9,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 9,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224225304.jpg",
+    "sheet": "board1B",
+    "yolo_detections": 8,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 8,
+    "true_total": 10,
+    "nirikshak_true_found": 10
+   },
+   {
+    "photo": "IMG20261224225404.jpg",
+    "sheet": "board3B",
+    "yolo_detections": 15,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 4,
+    "true_total": 9,
+    "nirikshak_true_found": 9
+   },
+   {
+    "photo": "IMG20261224225419.jpg",
+    "sheet": "board3B",
+    "yolo_detections": 17,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 6,
+    "true_total": 9,
+    "nirikshak_true_found": 9
+   },
+   {
+    "photo": "IMG20261224225456.jpg",
+    "sheet": "board4B",
+    "yolo_detections": 6,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 6,
+    "true_total": 9,
+    "nirikshak_true_found": 9
+   },
+   {
+    "photo": "IMG20261224225514.jpg",
+    "sheet": "board5B",
+    "yolo_detections": 3,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 3,
+    "true_total": 8,
+    "nirikshak_true_found": 8
+   },
+   {
+    "photo": "IMG20261224225811.jpg",
+    "sheet": "board5A",
+    "yolo_detections": 1,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224225825.jpg",
+    "sheet": "board5A",
+    "yolo_detections": 1,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224225851.jpg",
+    "sheet": "board4A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224225854.jpg",
+    "sheet": "board4A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224225923.jpg",
+    "sheet": "board4A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230008.jpg",
+    "sheet": "board3A",
+    "yolo_detections": 10,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230011.jpg",
+    "sheet": "board3A",
+    "yolo_detections": 9,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230013.jpg",
+    "sheet": "board3A",
+    "yolo_detections": 11,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230028.jpg",
+    "sheet": "board1A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230032.jpg",
+    "sheet": "board1A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230046.jpg",
+    "sheet": "board2A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230051.jpg",
+    "sheet": "board2A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230107.jpg",
+    "sheet": "board2A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230117.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 10,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 9,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224230124.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 9,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 9,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224230130.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 9,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 9,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224230141.jpg",
+    "sheet": "board0B",
+    "yolo_detections": 8,
+    "nirikshak": "REJECT",
+    "yolo_true_found": 8,
+    "true_total": 13,
+    "nirikshak_true_found": 13
+   },
+   {
+    "photo": "IMG20261224230200.jpg",
+    "sheet": "board0A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230202.jpg",
+    "sheet": "board0A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230218.jpg",
+    "sheet": "board0A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG20261224230248.jpg",
+    "sheet": "board0A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   },
+   {
+    "photo": "IMG_20261224_221733.jpg",
+    "sheet": "board0A",
+    "yolo_detections": 0,
+    "nirikshak": "PASS"
+   }
+  ]
+ },
+ "speed_laptop_cpu": {
+  "cpu": "laptop CPU (Intel i9-13900HX)",
+  "threads": 2,
+  "images": 100,
+  "onnx": "D:\\AGENTS\\yolo-data\\work\\yolov8n_deeppcb.onnx",
+  "onnx_matches_pytorch_f1": 1.0,
+  "yolo_onnx_cv2dnn_ms": 132.6,
+  "nirikshak_inspect_pair_ms": 72.3
+ },
+ "nirikshak_before_bend_fix": {
+  "test": {
+   "images": 500,
+   "defects": 3140,
+   "iou33": {
+    "precision": 0.9448,
+    "recall": 0.9586,
+    "f1": 0.9516,
+    "mAP": 0.9567
+   },
+   "iou50": {
+    "precision": 0.9309,
+    "recall": 0.9446,
+    "f1": 0.9377,
+    "mAP": 0.9424
+   }
+  },
+  "test_groups_never_in_trainval": {
+   "images": 332,
+   "defects": 2095,
+   "iou33": {
+    "precision": 0.948,
+    "recall": 0.958,
+    "f1": 0.953,
+    "mAP": 0.9568
+   },
+   "iou50": {
+    "precision": 0.9315,
+    "recall": 0.9413,
+    "f1": 0.9364,
+    "mAP": 0.9395
+   }
+  },
+  "per_class_recall": {
+   "open": 0.9378,
+   "short": 0.9247,
+   "mousebite": 0.9522,
+   "spur": 0.9731,
+   "copper": 0.9935,
+   "pin-hole": 0.9809
+  }
+ }
+}

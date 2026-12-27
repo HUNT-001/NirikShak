@@ -925,3 +925,39 @@ def test_bending_is_followed_on_a_board_with_an_empty_area():
     photo = np.clip(test + np.random.default_rng(0).normal(0, 4, test.shape), 0, 255).astype(np.uint8)
     before, after = (float(np.abs(a.astype(int) - test).mean()) for a in (ref, flatten_warp(photo, ref)))
     assert after < 0.1 * before
+
+
+def _made_up_boards(seed, n=40, rate=0.6, spot=0.0, strip=0.0, design="board1"):
+    rng, rows = np.random.default_rng(seed), []
+    for i in range(n):
+        d = [(*rng.uniform(10, 650, 2), ("open", "mousebite", "pin-hole", "short", "spur", "copper")[rng.integers(6)])
+             for _ in range(rng.poisson(rate))]
+        if rng.random() < spot:
+            d.append((300 + rng.normal(0, 4), 200 + rng.normal(0, 4), "short"))
+        if rng.random() < strip:
+            d.append((400 + rng.normal(0, 8), rng.uniform(10, 650), "open"))
+        rows.append({"id": i, "frame": f"{design}{'AB'[i % 2]} #{i}", "decision": REJECT if d else PASS, "mode": "reference",
+                     "regions": [{"bbox": (x - 5, y - 5, 10, 10), "label": k} for x, y, k in d]})
+    return rows
+
+
+def test_cause_map_sees_patterns_and_does_not_invent_them():
+    from nirikshak.causes import analyse
+
+    def kinds(**k):
+        return [{p["kind"] for p in analyse(_made_up_boards(s, **k))["patterns"]} for s in range(60)]
+    assert sum(bool(k - {"random"}) for k in kinds()) <= 3
+    assert sum("spot" in k for k in kinds(spot=0.35)) >= 57
+    assert sum("strip" in k for k in kinds(strip=0.4)) >= 54
+    r = analyse(_made_up_boards(1, spot=0.35))
+    assert abs(r["spots"][0]["x"] - 300) < 8 and "phototool" in r["patterns"][0]["check"]
+
+
+def test_cause_map_needs_three_boards_of_the_same_design():
+    from nirikshak.causes import analyse
+    hit = {"decision": REJECT, "mode": "reference", "regions": [{"bbox": (300, 200, 9, 9), "label": "short"}]}
+    same = [{**hit, "id": i, "frame": "board1B #1"} for i in range(3)]
+    assert analyse(same)["patterns"][0]["kind"] == "spot"
+    assert analyse(same[:2])["patterns"] == []
+    assert analyse([{**hit, "id": i, "frame": f"board{i}B #1"} for i in range(3)])["patterns"] == []   # three designs
+    assert analyse([])["patterns"] == [] and analyse([{**hit, "id": 0, "frame": None}])["boards"] == 1

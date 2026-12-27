@@ -119,6 +119,17 @@ Pair by pair the new setting takes **0.57x** the time (range 0.49-0.62), so insp
 `nirikshak demo --n 150`: 150 PCB-like pad arrays, 43 defective, angles -6..6 degrees, uneven light. 0 false rejects, 3 escapes (small low-contrast blobs), ~200 ms per frame at 512 px (~180 ms with lattice reuse).
 Real-data numbers come from `nirikshak bench mvtec --root <MVTec category>` (image and pixel AUROC).
 
+## Cause map (simulated only)
+
+500 made-up lines per case, one design, 30 or 50 boards, 0.6 or 2 random defects per board on average. `nirikshak/causes.py`, not yet tried on a real line.
+
+| Line | Right pattern shown | Any false pattern |
+|---|---|---|
+| Random defects only | – | 0.4-1.2% |
+| The same short on about 30% of boards | 98-100% | at most 1% |
+| Opens in one strip on about 40% of boards | 91-99% | the strip is also marked as a "same spot" in 6-16% |
+| 95% missing copper | 95-100% | up to 1.2% |
+
 ## 4. On device: OnePlus N6 (MediaTek Dimensity 6360, 2 big + 6 little Arm cores, Android, Termux)
 
 Measured on the phone itself, CPU only, no cloud.
