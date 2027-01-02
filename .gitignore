@@ -18,3 +18,4 @@ data/DeepPCB/
 .pytest_cache/
 products/sheets/
 images/
+*_shots/

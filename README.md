@@ -12,7 +12,7 @@
 ![Llama](https://img.shields.io/badge/Llama%203.2-1B%20on--device-6366f1)
 ![Licence](https://img.shields.io/badge/licence-MIT-green)
 
-<img src="docs/media/dashboard.gif" width="820" alt="Operator dashboard filling up as nine DeepPCB boards are inspected">
+<img src="docs/media/app_tabs.jpg" width="960" alt="The five screens: Inspect, Boards, one board, Patterns and Report (example data)">
 
 **Vision in OpenCV + Llama 3.2 1B on ExecuTorch, on a OnePlus N6 (MediaTek Dimensity 6360). No cloud, no GPU.**
 
@@ -42,11 +42,11 @@
 <table>
 <tr>
 <td align="center"><img src="docs/media/phone_inspection.gif" width="420"><br><sub>Inspection run in Termux: 1 PASS, 8 REJECT, each defect typed</sub></td>
-<td align="center"><img src="docs/media/phone_dashboard.gif" width="230"><br><sub>Dashboard served by the phone</sub></td>
+<td align="center"><img src="docs/media/phone_dashboard.gif" width="230"><br><sub>Served by the phone (first version of the page)</sub></td>
 </tr>
 <tr>
 <td align="center"><img src="docs/media/llama_on_phone.png" width="420"><br><sub>ExecuTorch runner stats, live: 241 tokens at 13.0 tok/s while screen-recording</sub></td>
-<td align="center"><img src="docs/media/phone_landscape.jpg" width="300"><br><sub>Landscape station display</sub></td>
+<td align="center"><img src="docs/media/phone_landscape.jpg" width="300"><br><sub>Landscape display (first version)</sub></td>
 </tr>
 </table>
 
@@ -58,6 +58,7 @@ Two independent pipelines, as PS 5 asks:
 
 - **Vision (capture loop, OpenCV on the Arm CPU).** The board under test is aligned to a golden board (phase correlation, then ECC affine). Missing and extra copper are found with an edge tolerance band. Each region is described by its topology change (copper pieces, holes, touching conductors, remaining width) and an 8×8 appearance patch. A 300-tree random forest (4.3 MB) labels it as one of the six DeepPCB classes, and severity is graded from area and width loss. The most confident region decides **PASS / REJECT / ESCALATE**. Before any of this, a validity check sends unusable photos and wrong boards to a human instead of judging them.
 - **Language (background thread, ExecuTorch).** Defect events are queued and bursts are coalesced. The context builder retrieves the plant policy with BM25 and packs it with line history into a 1024-token budget. The policy engine decides the action, urgency and check. **Llama 3.2 1B** explains that decision to the operator in two sentences. An explanation that names another action, invents a number or copies the prompt is discarded and the procedure text is shown instead. (The Phase 1 mode, where Llama proposes the action and a guard clamps it, is still available as `llm_agent`.) For multilayer boards, `station --layers 0,1,2,3` checks every layer before pressing and says "ready to press" only when all have passed. Operators can also ask about the log in plain words (`nirikshak ask "how many shorts today"` or on the dashboard); the numbers come from SQL, and Llama is only used to suggest what an unclear question means. If the model fails, a deterministic policy engine answers, so inspection never waits and the operator always gets a safe action.
+- **The page.** Five tabs made for a phone: Inspect (camera, verdict, what to do), Boards (every board with its defects marked, and the good board to compare), Patterns, Report (shift numbers, CSV, PDF) and Ask. A person can record their own decision; it is kept next to the system's and never replaces it. Alerts can be spoken in English, Hindi or Telugu. The page updates only when something changed.
 - **Cause map.** The dashboard maps where defects fell on the last 50 boards. The same spot on several boards points to the phototool, a narrow strip to a conveyor wheel or spray nozzle. A pattern is shown only if it is very unlikely by chance (`nirikshak/causes.py`).
 
 <p align="center"><img src="docs/media/pipeline.jpg" width="820" alt="Golden board, board under test, annotated result"></p>
@@ -195,6 +196,7 @@ Final accuracy is reported after the guard, separately from the model's own accu
 nirikshak/
   reference.py localize.py lattice.py gate.py classify.py     vision + decision
   pipeline.py store.py server.py source.py cli.py             runtime + dashboard
+  web/index.html report.py shots.py causes.py                 the page, shift report, board pictures, patterns
   agent/  assistant.py context.py tools.py knowledge.py runner.py evaluate.py kb/*.md
   validity.py validate.py                                     photo check, validation report
   bench.py llm_tune.py synth.py                               benchmarks, Anvil hook, synthetic data

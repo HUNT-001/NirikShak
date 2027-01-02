@@ -31,6 +31,7 @@ class Stack:
             raise ValueError("a stack needs at least two different layers")
         self.store, self.layers, self.name = store, list(layers), name
         self._l = threading.RLock()
+        self.held = False
         with store._lock:
             store.db.execute(SCHEMA)
             row = store.db.execute("SELECT MAX(panel) m FROM stack_events WHERE stack=?", (name,)).fetchone()
@@ -59,6 +60,7 @@ class Stack:
 
     def record(self, board: int | None, decision: str, usable: bool, inspection: int | None = None) -> str:
         """Book one inspection. Returns a short line for the operator."""
+        self.held = False
         if board not in self.layers:
             return "This is not a layer of this board" if board is not None else ""
         if not usable:
@@ -67,6 +69,7 @@ class Stack:
             i = self.layers.index(board)
             self._add(decision, i, inspection)
             now = self.states()[i]
+            self.held = decision == PASS and now in ("bad", "ask")     # the photo is fine, the layer still may not be used
         n = f"Layer {i + 1}"
         if decision == PASS and now in ("bad", "ask"):
             was, do = ("rejected", "") if now == "bad" else ("unclear", " or have it checked")

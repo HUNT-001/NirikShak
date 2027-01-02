@@ -66,7 +66,7 @@ class Station:
         if self._empty >= 2:
             self._sheet, self._settled = None, False
         with self._c:
-            shown = self._status["state"] in ("PASS", "REJECT", "ESCALATE", "taught", "refused")
+            shown = self._status["state"] in ("PASS", "REJECT", "ESCALATE", "taught", "refused", "held")
             if v.sheet is None and self._settled:
                 pass
             elif v.sheet is None:

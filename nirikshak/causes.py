@@ -116,5 +116,5 @@ def analyse(rows: list[dict]) -> dict:
         out.append({"kind": "random", "title": "No pattern", "text": f"{len(pts)} defects, no fixed place and no main type.",
                     "check": "single particles or handling: cleanliness of boards, resist and work area."})
     return {"boards": len(judged), "side": SIDE, "patterns": out, "strip": strip,
-            "points": [{"x": round(p["x"]), "y": round(p["y"]), "extra": p["label"] in EXTRA} for p in pts],
-            "spots": [{"x": round(s["x"]), "y": round(s["y"]), "boards": s["boards"]} for s in spots]}
+            "points": [{"x": round(p["x"]), "y": round(p["y"]), "extra": p["label"] in EXTRA, "design": p["design"]} for p in pts],
+            "spots": [{"x": round(s["x"]), "y": round(s["y"]), "boards": s["boards"], "design": s["design"]} for s in spots]}

@@ -4,6 +4,7 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -961,3 +962,58 @@ def test_cause_map_needs_three_boards_of_the_same_design():
     assert analyse(same[:2])["patterns"] == []
     assert analyse([{**hit, "id": i, "frame": f"board{i}B #1"} for i in range(3)])["patterns"] == []   # three designs
     assert analyse([])["patterns"] == [] and analyse([{**hit, "id": 0, "frame": None}])["boards"] == 1
+
+
+def test_page_data_reviews_and_report(tmp_path):
+    """The page loads again only when `rev` moves, and a person's decision is kept next to the system's."""
+    from nirikshak.report import as_csv, report
+    from nirikshak.server import LiveState, serve
+    from nirikshak.shots import Shots
+    db, shots = Store(tmp_path / "i.db"), Shots(tmp_path / "s", keep=2)
+    img, reg = np.zeros((20, 20), np.uint8), [{"label": "short", "severity": "critical", "bbox": (1, 1, 3, 3)}]
+    for d, mode in ((PASS, "reference"), (REJECT, "reference"), (ESCALATE, "reference"), (ESCALATE, "invalid")):
+        i = db.add(frame="=board1A #1", decision=d, score=1, p_defect=1, mode=mode, regions=reg if d == REJECT else [], latency_ms=7)
+        shots.save(i, img)
+    httpd = serve(db, LiveState(), host="127.0.0.1", port=0, shots=shots)
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    def get(path):
+        return urllib.request.urlopen(base + path).read()
+
+    def post(path, header=True):
+        q = urllib.request.Request(base + path, data=b"", headers={"X-Nirikshak": "1"} if header else {}, method="POST")
+        try:
+            return urllib.request.urlopen(q).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    rev = json.loads(get("/api/live"))["rev"]
+    assert json.loads(get("/api/live"))["rev"] == rev
+    assert [r["id"] for r in json.loads(get("/api/recent?n=2"))] == [4, 3]
+    assert [r["id"] for r in json.loads(get("/api/recent?n=9&before=3&only=REJECT"))] == [2]
+    assert get("/shot/4.jpg")[:2] == b"\xff\xd8" and not shots.path(1).exists() and shots.path(3).exists()     # old pictures go
+    assert post("/api/review?id=3&v=good") == 200 and post("/api/review?id=2&v=good") == 200
+    assert post("/api/review?id=3&v=good", header=False) == 403
+    assert [post(f"/api/review?{q}") for q in ("id=4&v=good", "id=3&v=maybe", "id=99&v=bad", "v=bad")] == [400] * 4
+    assert json.loads(get("/api/live"))["rev"] > rev
+    r = report(db)
+    assert (r["boards"], r["pass"], r["reject"], r["check"], r["unusable"]) == (3, 1, 1, 1, 1)
+    assert r["person"] == {"good": 1, "bad": 0, "open": 0, "wrong_reject": 1, "wrong_pass": 0} and r["types"] == [("short", 1)]
+    assert db.recent(3)[2]["decision"] == REJECT                    # the system's own result is not overwritten
+    table = as_csv(db).splitlines()
+    assert len(table) == 5 and "'=board1A" in table[1] and "UNUSABLE PHOTO" in table[4]
+    httpd.shutdown()
+
+
+def test_a_bad_layer_photographed_again_is_never_shown_as_a_pass():
+    from nirikshak.stack import Stack
+    k = Stack(Store(":memory:"), [0, 1])
+    k.record(0, PASS, True)
+    assert not k.held
+    k.record(1, REJECT, True)
+    k.record(1, PASS, True)
+    assert k.held and "replace" in k.record(1, PASS, True)
+    k.record(5, PASS, True)
+    assert not k.held
+    k.act("replaced", 1)
+    k.record(1, PASS, True)
+    assert not k.held and k.status()["verdict"] == "ready"

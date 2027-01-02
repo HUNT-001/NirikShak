@@ -126,7 +126,7 @@ def cmd_golden(a: argparse.Namespace, cfg: Config) -> int:
 
 def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
     insp = Inspector(cfg, advise=not a.no_advise)
-    live = station = None
+    live = station = shots = None
     if a.source == "phone":
         if not (a.serve and a.sheets):
             raise SystemExit("--source phone needs --serve PORT and --sheets DIR (or use: nirikshak station)")
@@ -141,8 +141,11 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         from .agent.ask import LogAssistant
         from .server import LiveState, serve
         live = LiveState()
+        if cfg.db != ":memory:":
+            from .shots import Shots
+            shots = Shots(Path(cfg.db).with_suffix("").as_posix() + "_shots")
         serve(insp.store, live, port=a.serve, trend_window=cfg.trend_window,
-              assistant=LogAssistant(insp.store, insp.advisor.a.runner if insp.advisor else None), station=station)
+              assistant=LogAssistant(insp.store, insp.advisor.a.runner if insp.advisor else None), station=station, shots=shots)
         print(f"dashboard: http://localhost:{a.serve}")
     save = Path(a.save_dir) if a.save_dir else None
     if save:
@@ -161,16 +164,19 @@ def cmd_run(a: argparse.Namespace, cfg: Config) -> dict:
         items = ((n, i, "", None) for n, i in (_pairs(insp, a.source, a.max) if a.pairs else frames(a.source, a.max, a.fps)))
     for name, img, problem, pre in items:
         res = insp.inspect(img, name, problem, pre)
+        if shots:
+            shots.save(res.row_id, img)
         if station:
             top = res.regions[0] if res.regions else None
             where = station.stack.record(station.board, res.decision, res.mode != "invalid", res.row_id) if station.stack else ""
-            station.say(res.decision, (f"{where}. " if where else "") + ({"PASS": "Good board"}.get(res.decision) or res.reason or
-                        (f"{top.label}, {top.severity}" if top else "Ask a person")))
+            held = station.stack is not None and station.stack.held
+            text = {"PASS": "Good board"}.get(res.decision) or res.reason or (f"{top.label}, {top.severity}" if top else "Ask a person")
+            station.say("held" if held else res.decision, where if held else (f"{where}. " if where else "") + text)
         counts[res.decision] = counts.get(res.decision, 0) + 1
         lat.append(res.timings_ms["total"])
-        if live or save:
+        if save or (live and not station):      # the station page shows the camera itself
             vis = annotate(img, res)
-            if live:
+            if live and not station:
                 live.set(cv2.imencode(".jpg", vis, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes())
             if save and res.decision != "PASS":
                 cv2.imwrite(str(save / (Path(name).stem + f"_{res.decision}.jpg")), vis)

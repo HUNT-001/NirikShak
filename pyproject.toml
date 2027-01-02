@@ -35,4 +35,4 @@ testpaths = ["tests"]
 filterwarnings = ["ignore::RuntimeWarning"]
 
 [tool.setuptools.package-data]
-nirikshak = ["agent/kb/*.md"]
+nirikshak = ["agent/kb/*.md", "web/*"]

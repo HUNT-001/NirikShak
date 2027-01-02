@@ -21,7 +21,7 @@ Print at 100% ("Actual size") on matt white paper and check the 100 mm line with
 nirikshak --config configs/phone.toml station
 ```
 
-The dashboard opens in the browser with the phone's own camera. Tap **Start camera**, tap **Teach good boards** and show the six A sheets, then tap **Inspect** and show any sheet. No other camera app is needed. Photos are accepted only from the page on the phone itself; a laptop on the same Wi-Fi can open the dashboard but cannot feed the camera or teach.
+The dashboard opens in the browser with the phone's own camera. Tap **Start camera**, tap **Teach good boards** and show the six A sheets, then tap **Inspect boards** and show any sheet. No other camera app is needed. Photos are accepted only from the page on the phone itself; a laptop on the same Wi-Fi can open the dashboard but cannot feed the camera or teach.
 
 One-tap start: install the Termux:Widget app, run `bash scripts/install_shortcut.sh` once, and add its widget to the home screen.
 

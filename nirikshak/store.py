@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS inspections (
   mode TEXT, top_label TEXT, top_severity TEXT, regions TEXT,
   latency_ms REAL, advice TEXT,
   dup_of INTEGER          -- another photo of the same physical board; that row is the one that counts
+  review TEXT             -- "good" or "bad": what a person decided
 );
 CREATE INDEX IF NOT EXISTS ix_ts ON inspections(ts);
 """
@@ -25,8 +26,15 @@ class Store:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        if "dup_of" not in {r["name"] for r in self.db.execute("PRAGMA table_info(inspections)")}:   # log of an older version
-            self.db.execute("ALTER TABLE inspections ADD COLUMN dup_of INTEGER")
+        have = {r["name"] for r in self.db.execute("PRAGMA table_info(inspections)")}
+        for col, kind in (("dup_of", "INTEGER"), ("review", "TEXT")):   # log of an older version
+            if col not in have:
+                self.db.execute(f"ALTER TABLE inspections ADD COLUMN {col} {kind}")
+        self.rev = time.time_ns() // 1_000_000     # goes up with every change, so a page knows when to load again
+
+    def _save(self) -> None:
+        self.db.commit()
+        self.rev += 1
 
     def add(self, *, frame: str, decision: str, score: float, p_defect: float, mode: str,
             regions: list[dict], latency_ms: float) -> int:
@@ -37,7 +45,7 @@ class Store:
                 "regions,latency_ms) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (time.time(), frame, decision, score, p_defect, mode, top.get("label"),
                  top.get("severity"), json.dumps(regions), latency_ms))
-            self.db.commit()
+            self._save()
             return int(cur.lastrowid)
 
     def same_board(self, a: int, b: int) -> int:
@@ -50,13 +58,34 @@ class Store:
                 return b
             keep, drop = (a, b) if r[a] > r[b] else (b, a)
             self.db.execute("UPDATE inspections SET dup_of=? WHERE id=? OR dup_of=?", (keep, drop, drop))
-            self.db.commit()
+            self._save()
         return keep
 
     def set_advice(self, row_id: int, advice: dict) -> None:
         with self._lock:
             self.db.execute("UPDATE inspections SET advice=? WHERE id=?", (json.dumps(advice), row_id))
-            self.db.commit()
+            self._save()
+
+    def review(self, row_id: int, verdict: str) -> bool:
+        """A person's decision about one board. It is kept next to the system's own and never replaces it."""
+        if verdict not in ("good", "bad"):
+            return False
+        with self._lock:
+            n = self.db.execute("UPDATE inspections SET review=? WHERE id=? AND COALESCE(mode, '') != 'invalid'",
+                                (verdict, row_id)).rowcount
+            self._save()
+        return n == 1
+
+    def page(self, n: int = 30, before: int | None = None, decision: str | None = None) -> list[dict]:
+        """One row per board, newest first, for a list that is read in steps."""
+        cond, args = ["dup_of IS NULL"], []
+        for c, v in (("id < ?", before), ("decision = ?", decision)):
+            if v is not None:
+                cond.append(c)
+                args.append(v)
+        with self._lock:
+            rows = self.db.execute(f"SELECT * FROM inspections WHERE {' AND '.join(cond)} ORDER BY id DESC LIMIT ?", (*args, n)).fetchall()
+        return self._parse(rows)
 
     def between(self, t0: float, t1: float) -> list[dict]:
         """Boards inspected with t0 <= ts < t1, oldest first."""
