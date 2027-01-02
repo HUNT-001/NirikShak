@@ -182,6 +182,8 @@ nirikshak --config configs/phone.toml run --source ~/pairs --pairs --serve 8000 
 
 For a live camera, use the IP Webcam app: `--source http://127.0.0.1:8080/shot.jpg`, and set `[product] template` to a golden photo of the board. Without one, every frame is escalated.
 
+On a Raspberry Pi 4/5 with the 64-bit OS, `bash scripts/setup_device.sh` and the same pairs give `nirikshak --config configs/pi.toml run --source ~/pairs --pairs --no-advise`. For Llama there, build the runner with **Actions → pi-runner** and put it in `~/llama` with the phone's `.pte` and `tokenizer.model`.
+
 ### 6. Assistant evaluation on the phone
 
 ```bash
@@ -202,7 +204,7 @@ nirikshak/
   bench.py llm_tune.py synth.py                               benchmarks, Anvil hook, synthetic data
 anvil/                quantization-search agent (from adaptive-llm-quantization)
 scripts/              export_llama.sh build_runner_android.sh setup_device.sh train_classifier.py make_golden.py
-configs/              default.toml (laptop) · phone.toml (Termux)
+configs/              default.toml (laptop) · phone.toml (Termux) · pi.toml (Raspberry Pi)
 .github/workflows/    ci.yml · android-runner.yml (runner + model export)
 docs/                 Nirikshak_Report.pdf VALIDATION.md BENCHMARKS.md ROADMAP.md PHASE2_PLAN.md media/
 ```

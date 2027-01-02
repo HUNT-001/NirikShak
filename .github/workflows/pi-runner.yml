@@ -1,0 +1,53 @@
+name: pi-runner
+# Builds llama_main + llm_server for a Raspberry Pi 4/5 with 64-bit Raspberry Pi OS (Debian 13) on GitHub's Arm machine.
+# The .pte and tokenizer.model are the same files as on the phone. No model is used or uploaded here.
+# Run: Actions tab -> pi-runner -> Run workflow. Result: artifact llm-runners-pi.
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  ET_TAG: v1.6.0          # same tag as android-runner.yml, which exported the .pte
+jobs:
+  runner:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: nirikshak}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Fetch ExecuTorch
+        run: git clone --branch "$ET_TAG" --depth 1 --recurse-submodules --shallow-submodules https://github.com/pytorch/executorch.git
+      - name: Python deps (needed by kernel codegen)
+        working-directory: executorch
+        run: ./install_executorch.sh
+      - name: Build
+        working-directory: executorch
+        run: |
+          # The compiler's default is plain armv8-a, which the Pi 4's Cortex-A72 needs. XNNPACK adds faster kernels for newer
+          # chips (Pi 5) and picks at run time.
+          common="-DCMAKE_INSTALL_PREFIX=cmake-out -DCMAKE_BUILD_TYPE=Release -DPYTHON_EXECUTABLE=python
+            -DEXECUTORCH_BUILD_XNNPACK=ON
+            -DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON -DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON -DEXECUTORCH_BUILD_KERNELS_LLM=ON"
+          cmake $common -DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON -DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_MODULE=ON -DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON -DEXECUTORCH_BUILD_EXTENSION_LLM=ON \
+            -DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON -DEXECUTORCH_ENABLE_LOGGING=1 \
+            -DEXECUTORCH_XNNPACK_ENABLE_KLEIDI=OFF -Bcmake-out .
+          cmake --build cmake-out -j"$(nproc)" --target install --config Release
+          cmake $common -DSUPPORT_REGEX_LOOKAHEAD=ON -Bcmake-out/examples/models/llama examples/models/llama
+          cmake --build cmake-out/examples/models/llama -j"$(nproc)" --config Release
+          mkdir -p out && cp cmake-out/examples/models/llama/llama_main out/
+          cp ../nirikshak/native/llm_server.cpp examples/models/llama/main.cpp
+          cmake --build cmake-out/examples/models/llama -j"$(nproc)" --config Release
+          cp cmake-out/examples/models/llama/llama_main out/llm_server
+      - name: Will it start on Debian 13?
+        working-directory: executorch/out
+        run: |
+          file *; ldd llm_server
+          ! ldd llm_server | grep "not found"
+          need=$(objdump -T llama_main llm_server | grep -o 'GLIBC_2\.[0-9]*' | sort -Vu | tail -1)
+          echo "needs $need, Debian 13 has GLIBC_2.41"
+          test "$(printf '%s\nGLIBC_2.41\n' "$need" | sort -V | tail -1)" = GLIBC_2.41
+      - uses: actions/upload-artifact@v4
+        with: {name: llm-runners-pi, path: executorch/out/, retention-days: 7, if-no-files-found: error}

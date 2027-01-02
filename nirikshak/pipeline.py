@@ -80,6 +80,7 @@ class Config:
             for k, v in d.pop(sect, {}).items():
                 if not hasattr(obj, k):
                     raise KeyError(f"unknown key [{sect}].{k} in {path}")
+                v = str(Path(v).expanduser()) if isinstance(v, str) and v.startswith("~/") else v
                 setattr(obj, k, tuple(v) if isinstance(v, list) else v)
         for k, v in d.items():
             if not hasattr(c, k):

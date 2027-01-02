@@ -1017,3 +1017,9 @@ def test_a_bad_layer_photographed_again_is_never_shown_as_a_pass():
     k.act("replaced", 1)
     k.record(1, PASS, True)
     assert not k.held and k.status()["verdict"] == "ready"
+
+
+@pytest.mark.parametrize("name", ["default", "phone", "pi"])
+def test_shipped_configs_load(name):
+    c = Config.load(f"configs/{name}.toml")
+    assert not any(str(v).startswith("~") for v in vars(c.runner).values())
