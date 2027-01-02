@@ -1036,3 +1036,16 @@ def test_the_same_place_on_two_designs_is_not_a_repeat():
         return repeat_location([{"frame": f, "regions": [{"bbox": (100, 100, 8, 8)}]} for f in frames])
     assert at("board1B #1", "board2B #2", "board3A #3") == 1 and at("a_test.jpg", "b_test.jpg") == 1
     assert at("board1B #1", "board1A #2", "board2B #3") == 2 and at("cam_1.jpg", "cam_2.jpg", "cam_3.jpg") == 3
+
+
+def test_a_llama_that_cannot_start_says_why_once(tmp_path, capsys):
+    """Seen on the Pi: a missing library, and only "stopped" in the log."""
+    from nirikshak.agent.runner import LlamaServer, RunnerConfig
+    exe = tmp_path / "llm_server"
+    exe.write_text("#!/bin/sh\necho 'libllama_runner.so: cannot open shared object file' >&2\nexit 127\n")
+    exe.chmod(0o755)
+    srv = LlamaServer(RunnerConfig(mode="server", binary=str(exe), timeout_s=10))
+    for _ in range(2):
+        with pytest.raises(subprocess.SubprocessError, match="cannot open shared object"):
+            srv.generate("hello")
+    assert capsys.readouterr().err.count("Llama is not answering") == 1

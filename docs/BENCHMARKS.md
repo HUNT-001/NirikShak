@@ -196,6 +196,6 @@ Raspberry Pi OS 64-bit (Debian 13), OpenCV 4.10, the same nine boards on both de
 |---|---|---|---|
 | OnePlus N6 (one run) | 248 ms | 78 ms | 141 ms |
 | Pi 4, numpy with Debian's reference BLAS (3 runs) | 411 ms | 92 ms | 284 ms |
-| Pi 4, numpy with OpenBLAS (1 run, Llama loaded, paused during each inspection) | **284 ms** | 92 ms | **150 ms** |
+| Pi 4, numpy with OpenBLAS (1 run) | **284 ms** | 92 ms | **150 ms** |
 
-Installing `libopenblas0-pthread` halves the bend step. `scripts/setup_device.sh` does it. After the runs without Llama: 49.6 C, no throttling.
+Installing `libopenblas0-pthread` halves the bend step. `scripts/setup_device.sh` does it. Llama was not running in any of these. After the reference BLAS runs: 49.6 C, no throttling. Later the same night the Pi reported that low supply voltage and throttling had happened at some point since it started (`0x50000`), so the OpenBLAS run may be slower than it should be.

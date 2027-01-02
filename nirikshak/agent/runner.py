@@ -12,6 +12,7 @@ import select
 import shlex
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -86,6 +87,7 @@ class LlamaServer:
 
     def __init__(self, cfg: RunnerConfig):
         self.cfg, self.p, self._buf, self._lock = cfg, None, b"", threading.Lock()
+        self._log, self._told = None, False
 
     def _read(self, n: int | None, deadline: float) -> bytes:
         """`n` bytes, or one line without its newline when n is None."""
@@ -94,18 +96,28 @@ class LlamaServer:
                 raise subprocess.TimeoutExpired("llm_server", self.cfg.timeout_s)
             chunk = self.p.stdout.read1(65536)
             if not chunk:
-                raise subprocess.SubprocessError("llm_server stopped")
+                raise subprocess.SubprocessError(f"llm_server stopped: {self._last_words()}")
             self._buf += chunk
         cut = self._buf.index(b"\n") if n is None else n
         out, self._buf = self._buf[:cut], self._buf[cut + (n is None):]
         return out
 
+    def _last_words(self) -> str:
+        """The last thing the process wrote to its error output, such as a missing library."""
+        size = self._log.seek(0, 2)
+        self._log.seek(max(0, size - 400))
+        lines = self._log.read().decode(errors="replace").strip().splitlines()
+        return lines[-1] if lines else "no message"
+
     def _start(self, deadline: float) -> None:
         c = self.cfg
         self._buf = b""
+        if self._log:
+            self._log.close()
+        self._log = tempfile.TemporaryFile()
         self.p = subprocess.Popen([c.binary, f"--model_path={c.model}", f"--tokenizer_path={c.tokenizer}",
                                    f"--cpu_threads={c.threads}"],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._log)
         line = self._read(None, deadline)
         if line != b"READY":
             raise subprocess.SubprocessError(f"llm_server: {line.decode(errors='replace')[:200]}")
@@ -134,7 +146,10 @@ class LlamaServer:
                     raise subprocess.SubprocessError(f"llm_server: {head[:200]}")
                 _, n, stats = head.split(" ", 2)
                 text = self._read(int(n), deadline).decode(errors="replace")
-            except (OSError, ValueError, subprocess.SubprocessError):
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                if not self._told:      # once: boards are still judged, but the operator should know who writes the text
+                    self._told = True
+                    print(f"Llama is not answering, built-in wording is used instead: {e}", file=sys.stderr)
                 self.close()  # a late reply must never be read as the answer to the next prompt
                 raise
         return text.split("<|eot_id|>")[0].strip(), observer_stats(json.loads(stats))
