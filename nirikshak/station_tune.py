@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import statistics as st
 import subprocess
 import threading
@@ -253,7 +254,8 @@ class StationProbe:
 
 
 def battery() -> dict:
-    """Battery temperature (C), level (%) and current (mA), as far as this phone tells. Needs the Termux:API app."""
+    """Phone: battery temperature (C), level (%) and current (mA), from the Termux:API app. Raspberry Pi: chip temperature (C)
+    and the firmware's throttling flags (0x0: power and heat have been fine since it started)."""
     try:
         out = subprocess.run(["termux-battery-status"], capture_output=True, text=True, timeout=8).stdout
         d = json.loads(out)
@@ -261,4 +263,10 @@ def battery() -> dict:
         return {"temp_c": d.get("temperature"), "level": d.get("percentage"), "plugged": d.get("plugged"),
                 "current_ma": round(ma / 1000) if isinstance(ma, int) and abs(ma) > 20_000 else ma}
     except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    try:
+        out = [subprocess.run(["vcgencmd", c], capture_output=True, text=True, timeout=8).stdout.strip()
+               for c in ("measure_temp", "get_throttled")]
+        return {"temp_c": float(re.search(r"temp=([\d.]+)", out[0])[1]), "throttled": out[1].split("=")[-1]}
+    except (OSError, TypeError, ValueError, subprocess.SubprocessError):
         return {}

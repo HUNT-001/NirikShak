@@ -197,5 +197,17 @@ Raspberry Pi OS 64-bit (Debian 13), OpenCV 4.10, the same nine boards on both de
 | OnePlus N6 (one run) | 248 ms | 78 ms | 141 ms |
 | Pi 4, numpy with Debian's reference BLAS (3 runs) | 411 ms | 92 ms | 284 ms |
 | Pi 4, numpy with OpenBLAS (1 run) | **284 ms** | 92 ms | **150 ms** |
+| Same, with Llama explaining the boards (1 run; Llama pauses during each inspection) | **289 ms** | 93 ms | 152 ms |
 
-Installing `libopenblas0-pthread` halves the bend step. `scripts/setup_device.sh` does it. Llama was not running in any of these. After the reference BLAS runs: 49.6 C, no throttling. Later the same night the Pi reported that low supply voltage and throttling had happened at some point since it started (`0x50000`), so the OpenBLAS run may be slower than it should be.
+Installing `libopenblas0-pthread` halves the bend step. `scripts/setup_device.sh` does it. Llama was not running in the first three rows. After the reference BLAS runs: 49.6 C, no throttling. Later the same night the Pi reported that low supply voltage and throttling had happened at some point since it started (`0x50000`), so the first OpenBLAS run may be slower than it should be. The run with Llama followed a check that showed `0x0`.
+
+Llama 3.2 1B on the same Pi (`llama_main`, the phone's `.pte`, prompt of 1,200 characters, 48 tokens written, one run each; 4 threads was run first and last with the same result):
+
+| Threads | Reading | Writing |
+|---|---|---|
+| **4** | **15.6 tok/s** | **4.7 tok/s** |
+| 3 | 11.9 tok/s | 4.8 tok/s |
+| 2 | 8.1 tok/s | 4.7 tok/s |
+| 1 | 4.1 tok/s | 2.5 tok/s |
+
+63.3 C afterwards, no throttling. Reading grows with every core. Writing stops growing at 2 threads, which fits a limit in memory speed rather than in computing.

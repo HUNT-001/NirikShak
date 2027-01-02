@@ -1049,3 +1049,29 @@ def test_a_llama_that_cannot_start_says_why_once(tmp_path, capsys):
         with pytest.raises(subprocess.SubprocessError, match="cannot open shared object"):
             srv.generate("hello")
     assert capsys.readouterr().err.count("Llama is not answering") == 1
+
+
+def test_heat_is_read_from_a_raspberry_pi(monkeypatch):
+    from nirikshak import station_tune
+
+    def run(cmd, **k):
+        if cmd[0] != "vcgencmd":
+            raise FileNotFoundError(cmd[0])
+        out = {"measure_temp": "temp=63.3'C\n", "get_throttled": "throttled=0x50000\n"}[cmd[1]]
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+    monkeypatch.setattr(station_tune.subprocess, "run", run)
+    assert station_tune.battery() == {"temp_c": 63.3, "throttled": "0x50000"}
+
+
+def test_the_history_says_how_many_boards_it_really_saw():
+    """Seen on the Pi: "in the last 50 parts" after nine boards."""
+    from nirikshak.agent.knowledge import KnowledgeBase
+    from nirikshak.agent.tools import Toolbox
+    from nirikshak.store import Store
+
+    class Two(Store):
+        def recent(self, n=50, boards=False):
+            return [{"decision": "REJECT", "top_label": "short", "top_severity": "critical", "regions": [], "frame": f}
+                    for f in ("a_test.jpg", "b_test.jpg")][:n]
+    sim = Toolbox(Two(":memory:"), KnowledgeBase())._similar("short", 50)
+    assert (sim["scanned_parts"], sim["same_type"]) == (2, 2)

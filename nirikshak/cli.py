@@ -324,17 +324,17 @@ def cmd_soak(a: argparse.Namespace, cfg: Config) -> None:
     print(f"{a.minutes:g} min, a board every {a.period:g} s, Llama writing all the time. {s}")
     bat = battery()
     if not bat:
-        print("no battery data: install the Termux:API app and run `pkg install termux-api` to log heat and current")
+        print("no heat data: on a phone, install the Termux:API app and run `pkg install termux-api` to log heat and current")
     g = probe.windows(s)
     try:
         for m in g:
             bat, mins = battery(), (time.time() - t0) / 60
             rows.append({"min": round(mins, 1), "vision_ms": round(m.vision_ms, 1), "vision_p95": round(m.vision_p95, 1),
                          "advice_s": round(m.advice_s, 2), "same_decisions": m.same, "boards": m.boards,
-                         **{k: bat.get(k) for k in ("temp_c", "level", "plugged", "current_ma")}})
+                         **{k: bat.get(k) for k in ("temp_c", "level", "plugged", "current_ma", "throttled")}})
             print(f"{mins:5.1f} min  {m.vision_ms:6.1f} ms  p95 {m.vision_p95:6.1f}  advice {m.advice_s:4.1f} s  "
                   f"{'same decisions' if m.same else 'DECISIONS CHANGED'}  {bat.get('temp_c', '?')} C  "
-                  f"{bat.get('level', '?')}%", flush=True)
+                  + (f"throttled {bat['throttled']}" if "throttled" in bat else f"{bat.get('level', '?')}%"), flush=True)
             if mins >= a.minutes:
                 break
     except KeyboardInterrupt:

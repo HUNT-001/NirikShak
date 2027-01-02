@@ -57,10 +57,10 @@ tokenizer = "~/llama/tokenizer.model"
 workdir = "~/llama"
 seq_len = 1024                     # must match the export's --max_seq_length
 max_new_tokens = 160
-threads = 4                        # four equal Cortex-A72 cores; not tuned yet
+threads = 4                        # reads fastest with 4 (15.6 tok/s); writing is 4.7 tok/s with 2, 3 or 4
 cores = "any"
 
-[runtime]                          # starting values, not tuned yet
+[runtime]                          # not compared with other settings yet
 vision_threads = 4
 vision_cores = "any"               # all cores are alike
 pause_llm = true                   # freeze Llama while a board is inspected
