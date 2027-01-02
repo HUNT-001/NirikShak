@@ -39,7 +39,7 @@ nav button[aria-selected=true]:after{content:"";position:absolute;top:-6px;left:
 main{padding:12px 12px calc(var(--nav) + 24px + env(safe-area-inset-bottom));max-width:760px;margin:auto}
 .tab{display:none}.tab.on{display:block}
 #inspect{display:block}#inspect:not(.on){position:fixed;left:-200vw;width:100vw;height:10px;overflow:hidden} /* the camera must keep running */
-.tab>*+*,#side>*+*{margin-top:12px}
+.tab>*+*{margin-top:12px}#side{display:grid;gap:12px}
 
 .seg{display:flex;background:var(--tint);border-radius:8px;padding:3px}
 .seg button{flex:1;min-height:42px;border:0;background:none;border-radius:6px;color:var(--mut);padding:0 8px}

@@ -1023,3 +1023,16 @@ def test_a_bad_layer_photographed_again_is_never_shown_as_a_pass():
 def test_shipped_configs_load(name):
     c = Config.load(f"configs/{name}.toml")
     assert not any(str(v).startswith("~") for v in vars(c.runner).values())
+
+
+def test_the_same_place_on_two_designs_is_not_a_repeat():
+    """Seen on the Pi: shorts on different test boards were counted together as "the same place"."""
+    from nirikshak.agent.tools import repeat_location
+    from nirikshak.causes import design
+    assert [design(f) for f in ("board1B #4", "board12A x.jpg", "2008_test.jpg", "cam_0007.jpg", None)] == \
+        ["board1", "board12", "2008_test.jpg", "", ""]
+
+    def at(*frames):
+        return repeat_location([{"frame": f, "regions": [{"bbox": (100, 100, 8, 8)}]} for f in frames])
+    assert at("board1B #1", "board2B #2", "board3A #3") == 1 and at("a_test.jpg", "b_test.jpg") == 1
+    assert at("board1B #1", "board1A #2", "board2B #3") == 2 and at("cam_1.jpg", "cam_2.jpg", "cam_3.jpg") == 3

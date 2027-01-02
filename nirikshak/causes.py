@@ -11,6 +11,7 @@ the defect types. Each pattern must be very unlikely by chance before it is show
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -19,6 +20,15 @@ NEAR = 25.0                # px: centres this close are the same spot
 STRIP = 40.0               # px: width of a strip
 P_MAX = 0.01               # chance of seeing such a pattern anywhere on the board if defects fell at random
 MISSING, EXTRA = {"open", "mousebite", "pin-hole"}, {"short", "spur", "copper"}
+
+
+def design(frame: str | None) -> str:
+    """Which board design a log entry shows. Positions can only be compared within one design. "" is the product set in the
+    config, which is the only one when the camera looks at unmarked boards."""
+    f = frame or ""
+    if m := re.match(r"(board\d+)[AB]?\b", f):
+        return m[1]                                  # marked sheet: "board1B #4"
+    return f if re.search(r"_test\.\w+$", f) else ""   # test pairs: every file is another board
 
 
 def _tail(k: int, n: int, p: float) -> float:
@@ -30,21 +40,20 @@ def _tail(k: int, n: int, p: float) -> float:
 def _points(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
-        design = (r.get("frame") or "").split(" ")[0].rstrip("AB")      # "board1B #4" -> "board1"
         if r["decision"] == "PASS" or r.get("mode") == "invalid":
             continue
         for g in r["regions"]:
             x, y, w, h = g["bbox"]
             if g["label"] in MISSING | EXTRA:
-                out.append({"board": r["id"], "design": design, "x": x + w / 2, "y": y + h / 2, "label": g["label"]})
+                out.append({"board": r["id"], "design": design(r.get("frame")), "x": x + w / 2, "y": y + h / 2, "label": g["label"]})
     return out
 
 
 def _spots(pts: list[dict], boards: dict[str, int]) -> list[dict]:
     found = []
-    for design in {p["design"] for p in pts}:
-        left = [p for p in pts if p["design"] == design]
-        n, per_board = boards[design], len(left) / max(1, len({p["board"] for p in left}))
+    for name in {p["design"] for p in pts}:
+        left = [p for p in pts if p["design"] == name]
+        n, per_board = boards[name], len(left) / max(1, len({p["board"] for p in left}))
         tries = len(left)
         xy, ids = np.array([[p["x"], p["y"]] for p in left]), np.array([p["board"] for p in left])
         close, free = np.hypot(*(xy[:, None] - xy[None]).transpose(2, 0, 1)) <= NEAR, np.ones(len(left), bool)
@@ -57,7 +66,7 @@ def _spots(pts: list[dict], boards: dict[str, int]) -> list[dict]:
                 break
             free &= ~sel
             labels = [q["label"] for q in near]
-            found.append({"design": design, "x": sum(q["x"] for q in near) / len(near), "y": sum(q["y"] for q in near) / len(near),
+            found.append({"design": name, "x": sum(q["x"] for q in near) / len(near), "y": sum(q["y"] for q in near) / len(near),
                           "boards": hit, "of": n, "label": max(set(labels), key=labels.count)})
     return sorted(found, key=lambda s: -s["boards"])
 
@@ -84,7 +93,7 @@ def analyse(rows: list[dict]) -> dict:
     judged = [r for r in rows if r.get("mode") != "invalid"]
     boards: dict[str, int] = {}
     for r in judged:
-        d = (r.get("frame") or "").split(" ")[0].rstrip("AB")
+        d = design(r.get("frame"))
         boards[d] = boards.get(d, 0) + 1
     pts = _points(rows)
     spots = _spots(pts, boards)

@@ -188,3 +188,14 @@ KleidiAI was slower at prefill in all five pairs; the lowest ratio (0.64) is the
 
 Reproduce: `bash scripts/setup_device.sh`, then `nirikshak demo --n 60`; Llama: `llama_main --model_path=... --cpu_threads=2`.
 
+## 5. Second device: Raspberry Pi 4 (4 GB, Cortex-A72, 3 Jan 2027)
+
+Raspberry Pi OS 64-bit (Debian 13), OpenCV 4.10, the same nine boards on both devices, without advice. Decisions are the same: 1 pass, 8 reject.
+
+| Vision, median per board | Total | Align | Bend |
+|---|---|---|---|
+| OnePlus N6 (one run) | 248 ms | 78 ms | 141 ms |
+| Pi 4, numpy with Debian's reference BLAS (3 runs) | 411 ms | 92 ms | 284 ms |
+| Pi 4, numpy with OpenBLAS (1 run, Llama loaded, paused during each inspection) | **284 ms** | 92 ms | **150 ms** |
+
+Installing `libopenblas0-pthread` halves the bend step. `scripts/setup_device.sh` does it. After the runs without Llama: 49.6 C, no throttling.

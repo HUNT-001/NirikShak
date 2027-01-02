@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from ..causes import design
 from ..store import Store
 from .knowledge import KnowledgeBase
 
@@ -30,15 +31,15 @@ class Tool:
 
 
 def repeat_location(events: list[dict], radius: float = 30.0) -> int:
-    """Largest number of these events whose defect centres fall within `radius` px of each other."""
+    """Largest number of these events whose defect centres fall within `radius` px of each other, on one board design."""
     pts = []
     for e in events:
         for r in (e.get("regions") or [])[:1]:
             x, y, w, h = r.get("bbox", (0, 0, 0, 0))
-            pts.append((x + w / 2, y + h / 2))
+            pts.append((x + w / 2, y + h / 2, design(e.get("frame"))))
     best = 0
-    for px, py in pts:
-        best = max(best, sum(1 for qx, qy in pts if (px - qx) ** 2 + (py - qy) ** 2 <= radius * radius))
+    for px, py, pd in pts:
+        best = max(best, sum(1 for qx, qy, qd in pts if qd == pd and (px - qx) ** 2 + (py - qy) ** 2 <= radius * radius))
     return best
 
 
