@@ -28,6 +28,7 @@
 |---|---|
 | **DeepPCB** (official split, 500 images, 3,140 defects) | **0.959 F1 · 0.962 mAP** (class-aware), 4.3 MB model, CPU only. Authors' GPU CNN: 0.982 F1 (quoted, not re-run) |
 | **Board groups never seen in training** (332 of those images) | **0.960 F1 · 0.962 mAP** |
+| **Second dataset, HRIPCB** (8 real boards, 513 photos, defects added by editing; no training on it) | **513 of 513** defective rejected, 99.4% of defects found; clean boards re-captured in software: 6 of 120 rejected ([details](docs/BENCHMARKS.md)) |
 | **Why not just YOLO?** YOLOv8n on the same test images, one image only | 0.924 F1 against **0.959**; finds 79% of shorts against **93%**; flags 93 of 500 simulated good boards against **0** rejected ([details and limits](docs/YOLO_BASELINE.md)) |
 | **Real phone photos of printed boards** (70 hand-held, 12 sheets; development set) | 22 of 22 readable defective sheets rejected, **0 passed**; good sheets 21 pass, 2 to a person, 0 rejected ([details](docs/CAMERA.md)) |
 | **Unusable photos** (wrong board, blur, dark, noise, out of frame: 11 conditions × 500 boards) | **0 passed**, 1 of 5,500 rejected as a defect; the rest go to a human |

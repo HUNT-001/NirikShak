@@ -119,6 +119,20 @@ Pair by pair the new setting takes **0.57x** the time (range 0.49-0.62), so insp
 `nirikshak demo --n 150`: 150 PCB-like pad arrays, 43 defective, angles -6..6 degrees, uneven light. 0 false rejects, 3 escapes (small low-contrast blobs), ~200 ms per frame at 512 px (~180 ms with lattice reuse).
 Real-data numbers come from `nirikshak bench mvtec --root <MVTec category>` (image and pixel AUROC).
 
+## A second dataset: HRIPCB (2 Jan 2027)
+
+10 real, green boards without components from Peking University, 693 photos. The model is the one trained on DeepPCB; nothing was trained on HRIPCB. The image preparation (green channel, scale 0.6) was chosen on boards 01 and 08, so the results are for the other 8 boards. `scripts/test_hripcb.py`.
+
+| 8 boards, 513 photos with defects | Result |
+|---|---|
+| Boards rejected | **513 of 513** |
+| Defects found | **2,284 of 2,297** (99.4%), 87 false detections (61 of them on board 11) |
+| Right type, of the found defects of types the model knows | 1,841 of 1,897 (97%) |
+| Same photos turned, shifted and with noise (up to 1 degree, 6 px, sd 5) | **513 of 513** rejected |
+| Clean boards, turned, shifted and with noise (120) | 82 pass, 32 to a person, **6 rejected** |
+
+**Read with care.** The defects were drawn into the photos in an image editor, and the tested photo and the golden photo are the same picture apart from that, which is easier than two real photos. The turn, shift and noise are simulated as well. "Missing hole" is found (387 of 387) but never named, because DeepPCB has no such type.
+
 ## Cause map (simulated only)
 
 500 made-up lines per case, one design, 30 or 50 boards, 0.6 or 2 random defects per board on average. `nirikshak/causes.py`, not yet tried on a real line.
